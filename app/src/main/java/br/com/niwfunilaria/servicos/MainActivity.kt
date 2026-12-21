@@ -34,6 +34,11 @@ class MainActivity : Activity() {
     private lateinit var root: LinearLayout
     private var pendingPhotoPart = ""
     private var editingIndex: Int? = null
+    private var currentScreenKey = ""
+    private val screenHistory = mutableListOf<String>()
+    private var restoringScreen = false
+    private var selectedServiceIndex: Int? = null
+    private var selectedPolishIndex: Int? = null
     private val photoMap = JSONObject()
     private val parts = listOf("Capô", "Teto", "Porta dianteira esquerda", "Porta dianteira direita", "Porta traseira esquerda", "Porta traseira direita", "Para-lama esquerdo", "Para-lama direito", "Para-choque dianteiro", "Para-choque traseiro", "Lateral esquerda", "Lateral direita", "Porta-malas", "Colunas", "Caixa de ar")
 
@@ -46,6 +51,22 @@ class MainActivity : Activity() {
     }
 
     private fun base(title: String, subtitle: String = "") {
+        val nextKey = when {
+            title == "Painel" -> "home"
+            title == "Novo serviço" || title == "Editar serviço" -> "service_form"
+            title == "Histórico" -> "service_history"
+            title == "Galeria por serviço" -> "gallery"
+            title == "Relatórios" -> "report"
+            title == "Polimentos" -> "polish_home"
+            title == "Novo polimento" || title == "Editar polimento" -> "polish_form"
+            title == "Histórico de polimentos" -> "polish_history"
+            subtitle == "DETALHES DO SERVIÇO" -> "service_detail"
+            subtitle == "DETALHES DO POLIMENTO" -> "polish_detail"
+            else -> currentScreenKey
+        }
+        if (!restoringScreen && currentScreenKey.isNotBlank() && nextKey != currentScreenKey) screenHistory.add(currentScreenKey)
+        currentScreenKey = nextKey
+        restoringScreen = false
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(18, 18, 18, 24)
@@ -137,6 +158,31 @@ class MainActivity : Activity() {
     }
 
     private fun money(v: Double) = NumberFormat.getCurrencyInstance(Locale("pt", "BR")).format(v)
+
+
+    @Suppress("DEPRECATION")
+    override fun onBackPressed() {
+        if (screenHistory.isNotEmpty()) {
+            val previous = screenHistory.removeAt(screenHistory.lastIndex)
+            restoringScreen = true
+            when (previous) {
+                "home" -> showHome()
+                "service_form" -> showForm(editingIndex)
+                "service_history" -> showHistory()
+                "gallery" -> showGallery()
+                "report" -> showReport()
+                "service_detail" -> selectedServiceIndex?.let { records.getOrNull(it)?.let { item -> openService(item) } } ?: showHistory()
+                "polish_home" -> showPolishHome()
+                "polish_form" -> showPolishForm(selectedPolishIndex)
+                "polish_history" -> showPolishHistory()
+                "polish_detail" -> selectedPolishIndex?.let { polishRecords.getOrNull(it)?.let { item -> openPolish(item) } } ?: showPolishHome()
+                else -> showHome()
+            }
+        } else {
+            // Na tela inicial, mantém o comportamento padrão do Android.
+            super.onBackPressed()
+        }
+    }
 
     private fun showHome() {
         base("Painel", "SUA OFICINA • VISÃO GERAL")
@@ -314,6 +360,7 @@ class MainActivity : Activity() {
     private fun openService(item: JSONObject) {
         val boxIndex = records.indexOf(item)
         if (boxIndex < 0) return
+        selectedServiceIndex = boxIndex
         base(item.optString("model", "Serviço"), "DETALHES DO SERVIÇO")
         serviceCard(item, false)
         val partList = item.optJSONArray("parts") ?: JSONArray()
@@ -345,6 +392,7 @@ class MainActivity : Activity() {
     }
 
     private fun showForm(editIndex: Int? = null) {
+        editingIndex = editIndex
         editingIndex = editIndex
         val existing = editIndex?.let { records.getOrNull(it) }
         base(if (existing == null) "Novo serviço" else "Editar serviço", if (existing == null) "Cadastre o veículo, as peças trabalhadas e o valor total." else "Altere os dados, peças e fotos deste serviço.")
@@ -683,6 +731,7 @@ class MainActivity : Activity() {
     private fun openPolish(item: JSONObject) {
         val index = polishRecords.indexOf(item)
         if (index < 0) return
+        selectedPolishIndex = index
         base(item.optString("model", "Polimento"), "DETALHES DO POLIMENTO")
         polishCard(item, true)
         button(root, "EDITAR POLIMENTO", true) { showPolishForm(index) }
@@ -698,6 +747,7 @@ class MainActivity : Activity() {
     }
 
     private fun showPolishForm(editIndex: Int? = null) {
+        selectedPolishIndex = editIndex
         val existing = editIndex?.let { polishRecords.getOrNull(it) }
         base(if (existing == null) "Novo polimento" else "Editar polimento",
             "CADASTRO SIMPLES • DADOS SEPARADOS DOS SERVIÇOS")
