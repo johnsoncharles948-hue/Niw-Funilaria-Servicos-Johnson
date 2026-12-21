@@ -206,9 +206,14 @@ class MainActivity : Activity() {
         val existing = editIndex?.let { records.getOrNull(it) }
         base(if (existing == null) "Novo serviço" else "Editar serviço", if (existing == null) "Cadastre o veículo, as peças trabalhadas e o valor total." else "Altere os dados, peças e fotos deste serviço.")
         val savedDraft = try { if (existing != null) JSONObject(existing.toString()) else JSONObject(prefs.getString("draft", "{}") ?: "{}") } catch (_: Exception) { JSONObject() }
+        // Sempre recarrega as fotos da fonte correta: o serviço em edição ou o rascunho atual.
+        photoMap.keys().asSequence().toList().forEach { photoMap.remove(it) }
         val savedPhotos = savedDraft.optJSONObject("photosByPart")
-        if (savedPhotos != null && photoMap.length() == 0) {
-            for (key in savedPhotos.keys()) photoMap.put(key, savedPhotos.optJSONArray(key) ?: JSONArray())
+        if (savedPhotos != null) {
+            for (key in savedPhotos.keys()) {
+                val source = savedPhotos.optJSONArray(key) ?: JSONArray()
+                photoMap.put(key, JSONArray(source.toString()))
+            }
         }
         val details = card(root)
         label(details, "DADOS DO VEÍCULO", 11, red, true)
