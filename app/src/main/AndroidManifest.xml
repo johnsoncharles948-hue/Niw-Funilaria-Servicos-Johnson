@@ -1,8 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application
         android:allowBackup="true"
-        android:icon="@drawable/niw_icon"
-        android:roundIcon="@drawable/niw_icon"
+        android:icon="@mipmap/niw_launcher"
+        android:roundIcon="@mipmap/niw_launcher"
         android:label="Niw Funilaria Serviços Johnson"
         android:theme="@style/AppTheme"
         android:supportsRtl="true">
