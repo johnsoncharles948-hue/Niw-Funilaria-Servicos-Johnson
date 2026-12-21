@@ -47,25 +47,9 @@ class MainActivity : Activity() {
             setBackgroundColor(bg)
         }
         setContentView(ScrollView(this).apply { isFillViewport = true; addView(root) })
-        val heading = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = android.view.Gravity.CENTER_VERTICAL
-            setPadding(0, 2, 0, 5)
-        }
-        val logo = ImageView(this).apply {
-            setImageResource(R.drawable.niw_logo)
-            scaleType = ImageView.ScaleType.CENTER_CROP
-            background = shape(panel, 13)
-            clipToOutline = true
-            contentDescription = "Logo Niw Funilaria e Pintura"
-        }
-        heading.addView(logo, LinearLayout.LayoutParams(62, 62).apply { setMargins(0, 0, 12, 0) })
-        val headingText = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        label(headingText, "NIW  /  FUNILARIA SERVIÇOS JOHNSON", 10, red, true)
-        label(headingText, title, 25, white, true)
-        if (subtitle.isNotBlank()) label(headingText, subtitle, 11, muted)
-        heading.addView(headingText, LinearLayout.LayoutParams(0, -2, 1f))
-        root.addView(heading, LinearLayout.LayoutParams(-1, -2))
+        label(root, "NIW  /  FUNILARIA SERVIÇOS JOHNSON", 10, red, true)
+        label(root, title, 25, white, true)
+        if (subtitle.isNotBlank()) label(root, subtitle, 11, muted)
         root.addView(View(this), LinearLayout.LayoutParams(1, 8))
     }
 
@@ -151,6 +135,17 @@ class MainActivity : Activity() {
 
     private fun showHome() {
         base("Painel", "SUA OFICINA • VISÃO GERAL")
+        val banner = ImageView(this).apply {
+            setImageResource(R.drawable.niw_logo)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            adjustViewBounds = true
+            contentDescription = "Banner Niw Funilaria e Pintura"
+            setBackgroundColor(Color.BLACK)
+            setPadding(0, 0, 0, 0)
+        }
+        root.addView(banner, LinearLayout.LayoutParams(-1, 280).apply {
+            setMargins(0, 0, 0, 12)
+        })
         label(root, "RESUMO DA OPERAÇÃO", 11, red, true)
 
         val hero = LinearLayout(this).apply {
