@@ -28,6 +28,7 @@ class MainActivity : Activity() {
     private val records = mutableListOf<JSONObject>()
     private lateinit var root: LinearLayout
     private var pendingPhotoPart = ""
+    private var editingIndex: Int? = null
     private val photoMap = JSONObject()
     private val parts = listOf("Capô", "Teto", "Porta dianteira esquerda", "Porta dianteira direita", "Porta traseira esquerda", "Porta traseira direita", "Para-lama esquerdo", "Para-lama direito", "Para-choque dianteiro", "Para-choque traseiro", "Lateral esquerda", "Lateral direita", "Porta-malas", "Colunas", "Caixa de ar")
 
@@ -143,6 +144,7 @@ class MainActivity : Activity() {
             if (totalPhotos > 0) label(box, "📷  " + totalPhotos + " foto(s) anexada(s)", 12, red, true)
             val byPart = item.optJSONObject("photosByPart")
             if (byPart != null) for (key in byPart.keys()) { val n = byPart.optJSONArray(key)?.length() ?: 0; if (n > 0) label(box, "• $key: $n foto(s)", 12, muted) }
+            button(box, "ABRIR SERVIÇO  /  EDITAR", true) { openService(item) }
         }
     }
 
@@ -166,9 +168,36 @@ class MainActivity : Activity() {
         root.addView(nav)
     }
 
-    private fun showForm() {
-        base("Novo serviço", "Cadastre o veículo, as peças trabalhadas e o valor total.")
-        val savedDraft = try { JSONObject(prefs.getString("draft", "{}") ?: "{}") } catch (_: Exception) { JSONObject() }
+    private fun openService(item: JSONObject) {
+        val boxIndex = records.indexOf(item)
+        if (boxIndex < 0) return
+        base(item.optString("model", "Serviço"), "DETALHES DO SERVIÇO")
+        serviceCard(item, true)
+        val byPart = item.optJSONObject("photosByPart") ?: JSONObject()
+        for (part in byPart.keys()) {
+            val photos = byPart.optJSONArray(part) ?: JSONArray()
+            if (photos.length() == 0) continue
+            val section = card(root)
+            label(section, part.uppercase(Locale.getDefault()) + " • " + photos.length() + " FOTO(S)", 12, red, true)
+            for (i in 0 until photos.length()) {
+                val uri = Uri.parse(photos.optString(i))
+                val image = ImageView(this).apply {
+                    setImageURI(uri); scaleType = ImageView.ScaleType.CENTER_CROP
+                    setOnClickListener { openPhoto(uri, item.optString("model") + " • " + part) }
+                }
+                section.addView(image, LinearLayout.LayoutParams(-1, 210).apply { setMargins(0, 5, 0, 5) })
+            }
+        }
+        button(root, "EDITAR ESTE SERVIÇO", true) { showForm(boxIndex) }
+        button(root, "VOLTAR AO HISTÓRICO") { showHistory() }
+        bottomNav("history")
+    }
+
+    private fun showForm(editIndex: Int? = null) {
+        editingIndex = editIndex
+        val existing = editIndex?.let { records.getOrNull(it) }
+        base(if (existing == null) "Novo serviço" else "Editar serviço", if (existing == null) "Cadastre o veículo, as peças trabalhadas e o valor total." else "Altere os dados, peças e fotos deste serviço.")
+        val savedDraft = try { if (existing != null) JSONObject(existing.toString()) else JSONObject(prefs.getString("draft", "{}") ?: "{}") } catch (_: Exception) { JSONObject() }
         val savedPhotos = savedDraft.optJSONObject("photosByPart")
         if (savedPhotos != null && photoMap.length() == 0) {
             for (key in savedPhotos.keys()) photoMap.put(key, savedPhotos.optJSONArray(key) ?: JSONArray())
@@ -216,6 +245,13 @@ class MainActivity : Activity() {
                         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
                     }
                     startActivityForResult(intent, 410)
+                }
+                if ((photoMap.optJSONArray(part)?.length() ?: 0) > 0) button(category, "REMOVER ÚLTIMA FOTO") {
+                    val current = photoMap.optJSONArray(part) ?: JSONArray()
+                    if (current.length() > 0) current.remove(current.length() - 1)
+                    photoMap.put(part, current)
+                    persistDraft()
+                    refreshPhotoCategories()
                 }
                 photoCategories.addView(category, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 5, 0, 5) })
             }
@@ -267,14 +303,16 @@ class MainActivity : Activity() {
                     put("parts", JSONArray(selected))
                     put("photosByPart", photoMap)
                 }
-                records.add(obj); saveRecords()
+                if (editIndex != null && editIndex in records.indices) records[editIndex] = obj else records.add(obj)
+                saveRecords()
                 prefs.edit().remove("draft").apply()
+                editingIndex = null
                 photoMap.keys().asSequence().toList().forEach { photoMap.remove(it) }
                 Toast.makeText(this, "Serviço salvo com sucesso!", Toast.LENGTH_SHORT).show()
                 showHome()
             }
         }
-        button(root, "CANCELAR") { prefs.edit().remove("draft").apply(); photoMap.keys().asSequence().toList().forEach { photoMap.remove(it) }; showHome() }
+        button(root, "CANCELAR") { prefs.edit().remove("draft").apply(); photoMap.keys().asSequence().toList().forEach { photoMap.remove(it) }; editingIndex = null; showHome() }
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
@@ -297,7 +335,7 @@ class MainActivity : Activity() {
                 draft.put("photosByPart", photoMap)
                 prefs.edit().putString("draft", draft.toString()).apply()
                 Toast.makeText(this, "$added foto(s) adicionada(s) em $pendingPhotoPart.", Toast.LENGTH_SHORT).show()
-                showForm()
+                showForm(editingIndex)
             } catch (_: Exception) {
                 Toast.makeText(this, "Não foi possível acessar uma das fotos.", Toast.LENGTH_SHORT).show()
             }
