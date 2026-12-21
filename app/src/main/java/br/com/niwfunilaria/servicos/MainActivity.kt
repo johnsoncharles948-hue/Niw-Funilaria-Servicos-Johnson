@@ -30,6 +30,7 @@ class MainActivity : Activity() {
     private val muted = Color.rgb(170, 170, 178)
     private val prefs by lazy { getSharedPreferences("niw_servicos", Context.MODE_PRIVATE) }
     private val records = mutableListOf<JSONObject>()
+    private val polishRecords = mutableListOf<JSONObject>()
     private lateinit var root: LinearLayout
     private var pendingPhotoPart = ""
     private var editingIndex: Int? = null
@@ -177,6 +178,7 @@ class MainActivity : Activity() {
             parent.addView(cell, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(0, 8, 7, 0) })
         }
         metric(metrics, "▣", "SERVIÇOS", records.size.toString())
+        metric(metrics, "✦", "POLIMENTOS", polishRecords.size.toString())
         metric(metrics, "▧", "FOTOS", records.sumOf { photoCount(it) }.toString())
         hero.addView(metrics)
 
@@ -199,6 +201,10 @@ class MainActivity : Activity() {
             photoMap.keys().asSequence().toList().forEach { photoMap.remove(it) }
             showForm()
         }
+        val polishRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        shortcuts.addView(polishRow)
+        homeTile(polishRow, "✦", "Polimentos", "Cadastro e histórico separados", 0) { showPolishHome() }
+        homeTile(polishRow, "＋", "Novo polimento", "Registrar polimento", 1) { showPolishForm() }
 
         val backupBox = card(root)
         label(backupBox, "SEGURANÇA DOS DADOS", 11, red, true)
@@ -638,8 +644,131 @@ class MainActivity : Activity() {
     }
 
 
+
+    // Área independente de polimentos: não mistura dados com os serviços de funilaria.
+    private fun showPolishHome() {
+        base("Polimentos", "CONTROLE EXCLUSIVO DE POLIMENTOS")
+        val box = card(root)
+        label(box, "TOTAL EM POLIMENTOS", 11, red, true)
+        label(box, money(polishRecords.sumOf { it.optDouble("value") }), 28, white, true)
+        label(box, "${polishRecords.size} polimento(s) cadastrado(s)", 12, muted)
+        button(root, "＋  CADASTRAR POLIMENTO", true) { showPolishForm() }
+        button(root, "◷  HISTÓRICO DE POLIMENTOS") { showPolishHistory() }
+        if (polishRecords.isEmpty()) {
+            val empty = card(root)
+            label(empty, "Nenhum polimento cadastrado", 15, white, true)
+            label(empty, "Os registros desta área ficam separados dos serviços.", 12, muted)
+        } else polishRecords.takeLast(5).reversed().forEach { polishCard(it, true) }
+        button(root, "VOLTAR AO PAINEL") { showHome() }
+    }
+
+    private fun polishCard(item: JSONObject, details: Boolean) {
+        val box = card(root)
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL }
+        row.addView(TextView(this).apply {
+            text = item.optString("model", "Veículo"); textSize = 17f
+            typeface = Typeface.DEFAULT_BOLD; setTextColor(white)
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        row.addView(TextView(this).apply {
+            text = money(item.optDouble("value")); textSize = 15f
+            typeface = Typeface.DEFAULT_BOLD; setTextColor(red)
+        })
+        box.addView(row)
+        label(box, item.optString("color") + " • " + item.optString("date"), 12, muted)
+        label(box, "Tipo: " + item.optString("polishType"), 13, white)
+        if (details && item.optString("notes").isNotBlank()) label(box, "Observações: " + item.optString("notes"), 12, muted)
+        if (details) button(box, "ABRIR / EDITAR POLIMENTO", true) { openPolish(item) }
+    }
+
+    private fun openPolish(item: JSONObject) {
+        val index = polishRecords.indexOf(item)
+        if (index < 0) return
+        base(item.optString("model", "Polimento"), "DETALHES DO POLIMENTO")
+        polishCard(item, true)
+        button(root, "EDITAR POLIMENTO", true) { showPolishForm(index) }
+        button(root, "EXCLUIR POLIMENTO") {
+            android.app.AlertDialog.Builder(this).setTitle("Excluir polimento?")
+                .setMessage("Este registro será removido permanentemente.")
+                .setNegativeButton("Cancelar", null)
+                .setPositiveButton("Excluir") { _, _ ->
+                    polishRecords.removeAt(index); savePolishRecords(); showPolishHistory()
+                }.show()
+        }
+        button(root, "VOLTAR AO HISTÓRICO") { showPolishHistory() }
+    }
+
+    private fun showPolishForm(editIndex: Int? = null) {
+        val existing = editIndex?.let { polishRecords.getOrNull(it) }
+        base(if (existing == null) "Novo polimento" else "Editar polimento",
+            "CADASTRO SIMPLES • DADOS SEPARADOS DOS SERVIÇOS")
+        val form = card(root)
+        label(form, "DADOS DO VEÍCULO", 11, red, true)
+        val model = suggestionField("Modelo do veículo (ex.: Gol)", (vehicleModels + polishRecords.map { it.optString("model") }).filter { it.isNotBlank() }.distinct())
+        val color = suggestionField("Cor do veículo", (vehicleColors + polishRecords.map { it.optString("color") }).filter { it.isNotBlank() }.distinct())
+        val date = field("Data do polimento (DD/MM/AAAA)")
+        val type = suggestionField("Tipo de polimento", listOf("Polimento comercial", "Polimento técnico", "Polimento de 1 etapa", "Polimento de 2 etapas", "Polimento de 3 etapas", "Espelhamento", "Cristalização", "Outro"))
+        val value = field("Preço cobrado (R$)")
+        val notes = field("Observações (opcional)", false)
+        model.setText(existing?.optString("model") ?: "")
+        color.setText(existing?.optString("color") ?: "")
+        date.setText(existing?.optString("date") ?: "")
+        type.setText(existing?.optString("polishType") ?: "")
+        value.setText(existing?.optString("value") ?: "")
+        notes.setText(existing?.optString("notes") ?: "")
+        listOf(model, color, date, type, value, notes).forEach { form.addView(it) }
+        button(root, "SALVAR POLIMENTO", true) {
+            val amount = value.text.toString().replace(".", "").replace(",", ".").toDoubleOrNull()
+            if (model.text.isBlank() || type.text.isBlank() || amount == null || amount < 0) {
+                Toast.makeText(this, "Informe o veículo, o tipo e um preço válido.", Toast.LENGTH_LONG).show()
+            } else {
+                val obj = JSONObject().apply {
+                    put("model", model.text.toString().trim())
+                    put("color", color.text.toString().trim())
+                    put("date", date.text.toString().trim())
+                    put("polishType", type.text.toString().trim())
+                    put("value", amount)
+                    put("notes", notes.text.toString().trim())
+                }
+                if (editIndex != null && editIndex in polishRecords.indices) polishRecords[editIndex] = obj else polishRecords.add(obj)
+                savePolishRecords()
+                Toast.makeText(this, "Polimento salvo!", Toast.LENGTH_SHORT).show()
+                showPolishHome()
+            }
+        }
+        button(root, "CANCELAR") { showPolishHome() }
+    }
+
+    private fun showPolishHistory() {
+        base("Histórico de polimentos", "CONSULTA E EDIÇÃO • SOMENTE POLIMENTOS")
+        val search = field("Buscar por veículo, cor ou tipo")
+        val filter = field("Filtrar mês/ano (MM/AAAA) — opcional")
+        root.addView(search); root.addView(filter)
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        root.addView(list)
+        fun render() {
+            list.removeAllViews()
+            val q = search.text.toString().lowercase(Locale.getDefault())
+            val m = filter.text.toString().trim()
+            val found = polishRecords.reversed().filter {
+                val text = (it.optString("model") + " " + it.optString("color") + " " + it.optString("date") + " " + it.optString("polishType")).lowercase(Locale.getDefault())
+                text.contains(q) && (m.isBlank() || it.optString("date").contains(m))
+            }
+            label(list, "${found.size} polimento(s) encontrado(s)", 12, muted, true)
+            if (found.isEmpty()) label(list, "Nenhum resultado para essa busca.", 14, muted)
+            found.forEach { polishCard(it, true) }
+        }
+        val watcher = object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { render() }
+            override fun afterTextChanged(s: Editable?) {}
+        }
+        search.addTextChangedListener(watcher); filter.addTextChangedListener(watcher)
+        render()
+        button(root, "VOLTAR A POLIMENTOS") { showPolishHome() }
+    }
+
     private fun exportBackup(destination: Uri) {
-        val backup = JSONObject().put("format", "niw-funilaria-backup").put("version", 1)
+        val backup = JSONObject().put("format", "niw-funilaria-backup").put("version", 2)
         val photoBytes = linkedMapOf<String, ByteArray>()
         var photoIndex = 0
         fun packPhotos(obj: JSONObject) {
@@ -661,6 +790,9 @@ class MainActivity : Activity() {
         val recordsCopy = JSONArray()
         records.forEach { val copy = JSONObject(it.toString()); packPhotos(copy); recordsCopy.put(copy) }
         backup.put("records", recordsCopy)
+        val polishCopy = JSONArray()
+        polishRecords.forEach { val copy = JSONObject(it.toString()); packPhotos(copy); polishCopy.put(copy) }
+        backup.put("polishRecords", polishCopy)
         prefs.getString("draft", null)?.takeIf { it.isNotBlank() }?.let { raw ->
             val draft = JSONObject(raw); packPhotos(draft); backup.put("draft", draft)
         }
@@ -710,11 +842,18 @@ class MainActivity : Activity() {
             restorePhotos(item); restored.add(item)
         }
         records.clear(); records.addAll(restored); saveRecords()
+        polishRecords.clear()
+        val importedPolishes = json.optJSONArray("polishRecords") ?: JSONArray()
+        for (i in 0 until importedPolishes.length()) {
+            val item = importedPolishes.optJSONObject(i) ?: continue
+            restorePhotos(item); polishRecords.add(item)
+        }
+        savePolishRecords()
         val draft = json.optJSONObject("draft")
         if (draft != null) { restorePhotos(draft); prefs.edit().putString("draft", draft.toString()).apply() }
         else prefs.edit().remove("draft").apply()
         photoMap.keys().asSequence().toList().forEach { photoMap.remove(it) }
-        Toast.makeText(this, "Backup restaurado: ${records.size} serviço(s).", Toast.LENGTH_LONG).show()
+        Toast.makeText(this, "Backup restaurado: ${records.size} serviço(s) e ${polishRecords.size} polimento(s).", Toast.LENGTH_LONG).show()
         showHome()
     }
 
@@ -723,6 +862,16 @@ class MainActivity : Activity() {
             val array = JSONArray(prefs.getString("records", "[]") ?: "[]")
             for (i in 0 until array.length()) records.add(array.getJSONObject(i))
         } catch (_: Exception) { records.clear() }
+        try {
+            val array = JSONArray(prefs.getString("polish_records", "[]") ?: "[]")
+            for (i in 0 until array.length()) polishRecords.add(array.getJSONObject(i))
+        } catch (_: Exception) { polishRecords.clear() }
+    }
+
+    private fun savePolishRecords() {
+        val array = JSONArray()
+        polishRecords.forEach { array.put(it) }
+        prefs.edit().putString("polish_records", array.toString()).apply()
     }
 
     private fun saveRecords() {
