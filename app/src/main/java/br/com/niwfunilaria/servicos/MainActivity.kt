@@ -91,6 +91,46 @@ class MainActivity : Activity() {
         if (!single) minLines = 3
     }
 
+    private val vehicleModels = listOf(
+        "Gol", "Voyage", "Saveiro", "Parati", "Fox", "CrossFox", "Polo", "Virtus", "Nivus", "T-Cross", "Taos", "Jetta", "Golf", "Passat", "Tiguan", "Amarok", "Up!", "Kombi",
+        "Uno", "Palio", "Siena", "Strada", "Argo", "Cronos", "Mobi", "Punto", "Bravo", "Idea", "Weekend", "Toro", "Fastback", "Pulse", "Grand Siena",
+        "Onix", "Prisma", "Celta", "Corsa", "Astra", "Vectra", "Cruze", "Tracker", "Spin", "Montana", "S10", "Trailblazer", "Captiva", "Meriva", "Zafira", "Classic",
+        "Civic", "City", "Fit", "HR-V", "WR-V", "CR-V", "Accord",
+        "Corolla", "Yaris", "Etios", "Hilux", "SW4", "RAV4", "Corolla Cross", "Prius",
+        "Ka", "Fiesta", "Focus", "Fusion", "EcoSport", "Territory", "Ranger", "Bronco Sport", "Edge", "Courier",
+        "Sandero", "Logan", "Duster", "Kwid", "Captur", "Oroch", "Fluence", "Clio", "Megane", "Master",
+        "C3", "C4 Cactus", "Aircross", "C4 Lounge", "Jumper", "Berlingo",
+        "208", "2008", "308", "408", "3008", "5008", "Partner", "Expert",
+        "Kicks", "Versa", "March", "Sentra", "Frontier", "Livina", "Tiida", "Leaf",
+        "HB20", "HB20S", "Creta", "Tucson", "ix35", "Santa Fe", "Kona", "Azera",
+        "Picanto", "Cerato", "Sportage", "Sorento", "Soul", "Seltos", "Carnival", "Bongo",
+        "Pajero", "L200", "ASX", "Outlander", "Eclipse Cross",
+        "Renegade", "Compass", "Commander", "Wrangler", "Grand Cherokee", "Cherokee", "RAM 1500", "RAM 2500",
+        "C4", "C5", "A3", "A4", "A5", "A6", "Q3", "Q5", "Q7", "Q8",
+        "Série 1", "Série 3", "Série 5", "X1", "X3", "X5", "X6",
+        "Classe A", "Classe C", "Classe E", "GLA", "GLB", "GLC", "GLE",
+        "XC40", "XC60", "XC90", "Discovery", "Defender", "Evoque", "Range Rover Sport",
+        "Fusca", "Brasília", "Chevette", "Opala", "Monza", "Kadett", "Corcel", "Del Rey", "Belina", "Santana"
+    )
+    private val vehicleColors = listOf(
+        "Branco", "Branco perolizado", "Preto", "Prata", "Cinza", "Cinza grafite", "Chumbo",
+        "Vermelho", "Vermelho metálico", "Azul", "Azul metálico", "Azul escuro", "Verde",
+        "Verde metálico", "Amarelo", "Bege", "Marrom", "Dourado", "Laranja", "Vinho",
+        "Roxo", "Prata metálico", "Preto fosco", "Outra cor"
+    )
+
+    private fun suggestionField(hint: String, suggestions: List<String>) = AutoCompleteTextView(this).apply {
+        this.hint = hint
+        setHintTextColor(Color.GRAY)
+        setTextColor(white)
+        textSize = 15f
+        setPadding(13, 10, 13, 10)
+        background = shape(panel2, 12)
+        threshold = 1
+        setAdapter(ArrayAdapter(this@MainActivity, android.R.layout.simple_dropdown_item_1line, suggestions.distinct()))
+        setOnFocusChangeListener { _, hasFocus -> if (hasFocus) post { showDropDown() } }
+    }
+
     private fun money(v: Double) = NumberFormat.getCurrencyInstance(Locale("pt", "BR")).format(v)
 
     private fun showHome() {
@@ -119,7 +159,7 @@ class MainActivity : Activity() {
             val empty = card(root)
             label(empty, "Nenhum serviço cadastrado", 17, white, true)
             label(empty, "Toque em Novo serviço para começar.", 13, muted)
-        } else records.takeLast(3).reversed().forEach { serviceCard(it, false) }
+        } else records.takeLast(3).reversed().forEach { serviceCard(it, true) }
         bottomNav("home")
     }
 
@@ -217,8 +257,10 @@ class MainActivity : Activity() {
         }
         val details = card(root)
         label(details, "DADOS DO VEÍCULO", 11, red, true)
-        val model = field("Modelo do veículo (ex.: Gol 2018)")
-        val color = field("Cor do veículo")
+        val modelOptions = (vehicleModels + records.map { it.optString("model") } + savedDraft.optString("model")).filter { it.isNotBlank() }.distinct()
+        val colorOptions = (vehicleColors + records.map { it.optString("color") } + savedDraft.optString("color")).filter { it.isNotBlank() }.distinct()
+        val model = suggestionField("Modelo do veículo (ex.: Gol)", modelOptions)
+        val color = suggestionField("Cor do veículo", colorOptions)
         val date = field("Data de entrada (DD/MM/AAAA)")
         val value = field("Valor total do serviço (R$)")
         model.setText(savedDraft.optString("model"))
