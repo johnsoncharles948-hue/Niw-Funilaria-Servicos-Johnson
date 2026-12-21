@@ -107,7 +107,7 @@ class MainActivity : Activity() {
         stats.addView(services, LinearLayout.LayoutParams(0, -2, 1f))
         stats.addView(photos, LinearLayout.LayoutParams(0, -2, 1f))
         summary.addView(stats)
-        button(root, "+  NOVO SERVIÇO", true) { photoMap.keys().asSequence().toList().forEach { photoMap.remove(it) }; showForm() }
+        button(root, "+  NOVO SERVIÇO", true) { prefs.edit().remove("draft").apply(); photoMap.keys().asSequence().toList().forEach { photoMap.remove(it) }; showForm() }
         val shortcuts = card(root)
         label(shortcuts, "ACESSO RÁPIDO", 11, muted, true)
         button(shortcuts, "Histórico de serviços  ›") { showHistory() }
@@ -168,12 +168,21 @@ class MainActivity : Activity() {
 
     private fun showForm() {
         base("Novo serviço", "Cadastre o veículo, as peças trabalhadas e o valor total.")
+        val savedDraft = try { JSONObject(prefs.getString("draft", "{}") ?: "{}") } catch (_: Exception) { JSONObject() }
+        val savedPhotos = savedDraft.optJSONObject("photosByPart")
+        if (savedPhotos != null && photoMap.length() == 0) {
+            for (key in savedPhotos.keys()) photoMap.put(key, savedPhotos.optJSONArray(key) ?: JSONArray())
+        }
         val details = card(root)
         label(details, "DADOS DO VEÍCULO", 11, red, true)
         val model = field("Modelo do veículo (ex.: Gol 2018)")
         val color = field("Cor do veículo")
         val date = field("Data de entrada (DD/MM/AAAA)")
         val value = field("Valor total do serviço (R$)")
+        model.setText(savedDraft.optString("model"))
+        color.setText(savedDraft.optString("color"))
+        date.setText(savedDraft.optString("date"))
+        value.setText(savedDraft.optString("value"))
         details.addView(model); details.addView(color); details.addView(date); details.addView(value)
         val partsBox = card(root)
         label(partsBox, "PEÇAS TRABALHADAS", 11, red, true)
@@ -184,6 +193,7 @@ class MainActivity : Activity() {
                 text = part; textSize = 13f; setTextColor(white)
                 buttonTintList = android.content.res.ColorStateList.valueOf(red)
             }
+            cb.isChecked = savedDraft.optJSONArray("parts")?.let { selected -> (0 until selected.length()).any { selected.optString(it) == part } } ?: false
             checks.add(cb); partsBox.addView(cb)
         }
         val extra = card(root)
@@ -215,7 +225,33 @@ class MainActivity : Activity() {
         refreshPhotoCategories()
         label(extra, "OBSERVAÇÕES", 11, red, true)
         val notes = field("Observações do serviço", false)
+        notes.setText(savedDraft.optString("notes"))
         extra.addView(notes)
+        fun persistDraft() {
+            val draft = JSONObject().apply {
+                put("model", model.text.toString())
+                put("color", color.text.toString())
+                put("date", date.text.toString())
+                put("value", value.text.toString())
+                put("notes", notes.text.toString())
+                put("parts", JSONArray(checks.filter { it.isChecked }.map { it.text.toString() }))
+                put("photosByPart", photoMap)
+            }
+            prefs.edit().putString("draft", draft.toString()).apply()
+        }
+        val draftWatcher = object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { persistDraft() }
+            override fun afterTextChanged(s: Editable?) {}
+        }
+        model.addTextChangedListener(draftWatcher)
+        color.addTextChangedListener(draftWatcher)
+        date.addTextChangedListener(draftWatcher)
+        value.addTextChangedListener(draftWatcher)
+        notes.addTextChangedListener(draftWatcher)
+        checks.forEach { cb -> cb.setOnCheckedChangeListener { _, _ -> persistDraft(); refreshPhotoCategories() } }
+        refreshPhotoCategories()
+        persistDraft()
         button(root, "SALVAR SERVIÇO", true) {
             val amount = value.text.toString().replace(".", "").replace(",", ".").toDoubleOrNull()
             if (model.text.isBlank() || amount == null || amount < 0) {
@@ -232,11 +268,13 @@ class MainActivity : Activity() {
                     put("photosByPart", photoMap)
                 }
                 records.add(obj); saveRecords()
+                prefs.edit().remove("draft").apply()
+                photoMap.keys().asSequence().toList().forEach { photoMap.remove(it) }
                 Toast.makeText(this, "Serviço salvo com sucesso!", Toast.LENGTH_SHORT).show()
                 showHome()
             }
         }
-        button(root, "CANCELAR") { showHome() }
+        button(root, "CANCELAR") { prefs.edit().remove("draft").apply(); photoMap.keys().asSequence().toList().forEach { photoMap.remove(it) }; showHome() }
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
@@ -255,6 +293,9 @@ class MainActivity : Activity() {
                     for (i in 0 until clip.itemCount) addPhoto(clip.getItemAt(i).uri)
                 } else if (data.data != null) addPhoto(data.data!!)
                 photoMap.put(pendingPhotoPart, list)
+                val draft = try { JSONObject(prefs.getString("draft", "{}") ?: "{}") } catch (_: Exception) { JSONObject() }
+                draft.put("photosByPart", photoMap)
+                prefs.edit().putString("draft", draft.toString()).apply()
                 Toast.makeText(this, "$added foto(s) adicionada(s) em $pendingPhotoPart.", Toast.LENGTH_SHORT).show()
                 showForm()
             } catch (_: Exception) {
