@@ -47,9 +47,25 @@ class MainActivity : Activity() {
             setBackgroundColor(bg)
         }
         setContentView(ScrollView(this).apply { isFillViewport = true; addView(root) })
-        label(root, "NIW  /  FUNILARIA SERVIÇOS JOHNSON", 11, red, true)
-        label(root, title, 27, white, true)
-        if (subtitle.isNotBlank()) label(root, subtitle, 13, muted)
+        val heading = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            setPadding(0, 2, 0, 5)
+        }
+        val logo = ImageView(this).apply {
+            setImageResource(R.drawable.niw_logo)
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            background = shape(panel, 13)
+            clipToOutline = true
+            contentDescription = "Logo Niw Funilaria e Pintura"
+        }
+        heading.addView(logo, LinearLayout.LayoutParams(62, 62).apply { setMargins(0, 0, 12, 0) })
+        val headingText = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        label(headingText, "NIW  /  FUNILARIA SERVIÇOS JOHNSON", 10, red, true)
+        label(headingText, title, 25, white, true)
+        if (subtitle.isNotBlank()) label(headingText, subtitle, 11, muted)
+        heading.addView(headingText, LinearLayout.LayoutParams(0, -2, 1f))
+        root.addView(heading, LinearLayout.LayoutParams(-1, -2))
         root.addView(View(this), LinearLayout.LayoutParams(1, 8))
     }
 
