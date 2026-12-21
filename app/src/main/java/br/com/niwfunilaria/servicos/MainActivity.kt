@@ -136,14 +136,14 @@ class MainActivity : Activity() {
     private fun showHome() {
         base("Painel", "SUA OFICINA • VISÃO GERAL")
         val banner = ImageView(this).apply {
-            setImageResource(R.drawable.niw_logo)
-            scaleType = ImageView.ScaleType.FIT_CENTER
+            setImageResource(R.drawable.niw_banner)
+            scaleType = ImageView.ScaleType.CENTER_CROP
             adjustViewBounds = true
             contentDescription = "Banner Niw Funilaria e Pintura"
             setBackgroundColor(Color.BLACK)
             setPadding(0, 0, 0, 0)
         }
-        root.addView(banner, LinearLayout.LayoutParams(-1, 280).apply {
+        root.addView(banner, LinearLayout.LayoutParams(-1, 240).apply {
             setMargins(0, 0, 0, 12)
         })
         label(root, "RESUMO DA OPERAÇÃO", 11, red, true)
