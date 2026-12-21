@@ -107,7 +107,7 @@ class MainActivity : Activity() {
         stats.addView(services, LinearLayout.LayoutParams(0, -2, 1f))
         stats.addView(photos, LinearLayout.LayoutParams(0, -2, 1f))
         summary.addView(stats)
-        button(root, "+  NOVO SERVIÇO", true) { prefs.edit().remove("draft").apply(); photoMap.keys().asSequence().toList().forEach { photoMap.remove(it) }; showForm() }
+        button(root, if (prefs.getString("draft", null) != null) "CONTINUAR RASCUNHO" else "+  NOVO SERVIÇO", true) { photoMap.keys().asSequence().toList().forEach { photoMap.remove(it) }; showForm() }
         val shortcuts = card(root)
         label(shortcuts, "ACESSO RÁPIDO", 11, muted, true)
         button(shortcuts, "Histórico de serviços  ›") { showHistory() }
