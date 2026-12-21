@@ -263,7 +263,9 @@ class MainActivity : Activity() {
                     val current = photoMap.optJSONArray(part) ?: JSONArray()
                     if (current.length() > 0) current.remove(current.length() - 1)
                     photoMap.put(part, current)
-                    persistDraft()
+                    val saved = try { JSONObject(prefs.getString("draft", "{}") ?: "{}") } catch (_: Exception) { JSONObject() }
+                    saved.put("photosByPart", JSONObject(photoMap.toString()))
+                    prefs.edit().putString("draft", saved.toString()).apply()
                     refreshPhotoCategories()
                 }
                 photoCategories.addView(category, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 5, 0, 5) })
