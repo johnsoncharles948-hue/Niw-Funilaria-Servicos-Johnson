@@ -134,33 +134,103 @@ class MainActivity : Activity() {
     private fun money(v: Double) = NumberFormat.getCurrencyInstance(Locale("pt", "BR")).format(v)
 
     private fun showHome() {
-        base("Painel", "CONTROLE DE SERVIÇOS • FUNILARIA E PINTURA")
-        val summary = card(root)
-        label(summary, "VALOR TOTAL REGISTRADO", 11, muted, true)
-        label(summary, money(records.sumOf { it.optDouble("value") }), 29, red, true)
-        val stats = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        val services = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val photos = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        label(services, "SERVIÇOS", 10, muted, true)
-        label(services, records.size.toString(), 23, white, true)
-        label(photos, "FOTOS", 10, muted, true)
-        label(photos, records.sumOf { photoCount(it) }.toString(), 23, white, true)
-        stats.addView(services, LinearLayout.LayoutParams(0, -2, 1f))
-        stats.addView(photos, LinearLayout.LayoutParams(0, -2, 1f))
-        summary.addView(stats)
-        button(root, if (prefs.getString("draft", null) != null) "CONTINUAR RASCUNHO" else "+  NOVO SERVIÇO", true) { photoMap.keys().asSequence().toList().forEach { photoMap.remove(it) }; showForm() }
-        val shortcuts = card(root)
-        label(shortcuts, "ACESSO RÁPIDO", 11, muted, true)
-        button(shortcuts, "Histórico de serviços  ›") { showHistory() }
-        button(shortcuts, "Galeria de fotos  ›") { showGallery() }
-        button(shortcuts, "Relatórios  ›") { showReport() }
-        label(root, "ÚLTIMOS SERVIÇOS", 12, muted, true)
+        base("Painel", "SUA OFICINA • VISÃO GERAL")
+        label(root, "RESUMO DA OPERAÇÃO", 11, red, true)
+
+        val hero = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(18, 17, 18, 17)
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.rgb(43, 25, 27), Color.rgb(25, 25, 30))).apply {
+                cornerRadius = 20f
+                setStroke(1, Color.rgb(105, 43, 45))
+            }
+        }
+        root.addView(hero, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 7, 0, 10) })
+        label(hero, "VALOR TOTAL REGISTRADO", 11, muted, true)
+        label(hero, money(records.sumOf { it.optDouble("value") }), 31, red, true)
+        label(hero, "Soma de todos os serviços cadastrados", 11, muted)
+        val metrics = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        fun metric(parent: LinearLayout, icon: String, caption: String, value: String) {
+            val cell = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(12, 10, 8, 10)
+                background = shape(Color.rgb(34, 31, 36), 13)
+            }
+            label(cell, icon + "  " + caption, 10, muted, true)
+            label(cell, value, 23, white, true)
+            parent.addView(cell, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(0, 8, 7, 0) })
+        }
+        metric(metrics, "▣", "SERVIÇOS", records.size.toString())
+        metric(metrics, "▧", "FOTOS", records.sumOf { photoCount(it) }.toString())
+        hero.addView(metrics)
+
+        button(root, if (prefs.getString("draft", null) != null) "＋  CONTINUAR RASCUNHO" else "＋  CADASTRAR NOVO SERVIÇO", true) {
+            photoMap.keys().asSequence().toList().forEach { photoMap.remove(it) }
+            showForm()
+        }
+
+        label(root, "ATALHOS", 11, muted, true)
+        val shortcuts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        root.addView(shortcuts)
+        val rowOne = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val rowTwo = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        shortcuts.addView(rowOne)
+        shortcuts.addView(rowTwo)
+        homeTile(rowOne, "◷", "Histórico", "Consulte e edite", 0) { showHistory() }
+        homeTile(rowOne, "▧", "Galeria", "Fotos por serviço", 1) { showGallery() }
+        homeTile(rowTwo, "▤", "Relatórios", "Resumo financeiro", 0) { showReport() }
+        homeTile(rowTwo, "＋", "Novo serviço", "Registrar trabalho", 1) {
+            photoMap.keys().asSequence().toList().forEach { photoMap.remove(it) }
+            showForm()
+        }
+
+        val latestHeader = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+        }
+        latestHeader.addView(TextView(this).apply {
+            text = "ATIVIDADE RECENTE"
+            textSize = 11f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(muted)
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        latestHeader.addView(TextView(this).apply {
+            text = "ÚLTIMOS 3"
+            textSize = 9f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(red)
+            setPadding(8, 5, 8, 5)
+            background = shape(Color.rgb(48, 27, 29), 20)
+        })
+        root.addView(latestHeader, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 14, 0, 3) })
         if (records.isEmpty()) {
             val empty = card(root)
-            label(empty, "Nenhum serviço cadastrado", 17, white, true)
-            label(empty, "Toque em Novo serviço para começar.", 13, muted)
+            label(empty, "Tudo pronto para começar", 16, white, true)
+            label(empty, "Cadastre seu primeiro serviço para acompanhar valores, veículos e fotos por aqui.", 12, muted)
         } else records.takeLast(3).reversed().forEach { serviceCard(it, true) }
         bottomNav("home")
+    }
+
+    private fun homeTile(parent: LinearLayout, icon: String, title: String, subtitle: String, column: Int, action: () -> Unit) {
+        val tile = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(13, 13, 10, 13)
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(25, 25, 30))
+                cornerRadius = 15f
+                setStroke(1, Color.rgb(48, 48, 55))
+            }
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { action() }
+        }
+        label(tile, icon, 20, red, true)
+        label(tile, title, 14, white, true)
+        label(tile, subtitle, 10, muted)
+        parent.addView(tile, LinearLayout.LayoutParams(0, -2, 1f).apply {
+            setMargins(if (column == 0) 0 else 5, 4, if (column == 0) 5 else 0, 4)
+        })
     }
 
     private fun serviceCard(item: JSONObject, details: Boolean) {
