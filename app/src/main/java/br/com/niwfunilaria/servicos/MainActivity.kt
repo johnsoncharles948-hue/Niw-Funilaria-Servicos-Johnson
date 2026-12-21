@@ -16,6 +16,10 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.text.NumberFormat
 import java.util.Locale
+import java.io.File
+import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
 
 class MainActivity : Activity() {
     private val bg = Color.rgb(9, 9, 11)
@@ -194,6 +198,18 @@ class MainActivity : Activity() {
         homeTile(rowTwo, "＋", "Novo serviço", "Registrar trabalho", 1) {
             photoMap.keys().asSequence().toList().forEach { photoMap.remove(it) }
             showForm()
+        }
+
+        val backupBox = card(root)
+        label(backupBox, "SEGURANÇA DOS DADOS", 11, red, true)
+        label(backupBox, "Exporte seus serviços, rascunho e fotos para um arquivo de backup. Depois, importe esse arquivo neste ou em outro aparelho.", 12, muted)
+        button(backupBox, "⬇  FAZER BACKUP COMPLETO", true) {
+            val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply { addCategory(Intent.CATEGORY_OPENABLE); type = "application/zip"; putExtra(Intent.EXTRA_TITLE, "Niw_Funilaria_Backup.zip") }
+            startActivityForResult(intent, 411)
+        }
+        button(backupBox, "⬆  RESTAURAR BACKUP") {
+            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply { addCategory(Intent.CATEGORY_OPENABLE); type = "application/zip"; addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            startActivityForResult(intent, 412)
         }
 
         val latestHeader = LinearLayout(this).apply {
@@ -455,6 +471,11 @@ class MainActivity : Activity() {
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if ((requestCode == 411 || requestCode == 412) && resultCode == RESULT_OK && data?.data != null) {
+            try { if (requestCode == 411) exportBackup(data.data!!) else importBackup(data.data!!) }
+            catch (e: Exception) { Toast.makeText(this, "Falha ao processar backup: ${e.message ?: "arquivo inválido"}", Toast.LENGTH_LONG).show() }
+            return
+        }
         if (requestCode == 410 && resultCode == RESULT_OK && data != null) {
             try {
                 if (pendingPhotoPart.isBlank()) return
@@ -614,6 +635,87 @@ class MainActivity : Activity() {
         if (byPart != null) for (key in byPart.keys()) total += byPart.optJSONArray(key)?.length() ?: 0
         total += item.optJSONArray("photos")?.length() ?: 0
         return total
+    }
+
+
+    private fun exportBackup(destination: Uri) {
+        val backup = JSONObject().put("format", "niw-funilaria-backup").put("version", 1)
+        val photoBytes = linkedMapOf<String, ByteArray>()
+        var photoIndex = 0
+        fun packPhotos(obj: JSONObject) {
+            fun packArray(array: JSONArray?) {
+                if (array == null) return
+                for (i in 0 until array.length()) {
+                    val raw = array.optString(i)
+                    if (!raw.startsWith("content://") && !raw.startsWith("file://")) continue
+                    val bytes = contentResolver.openInputStream(Uri.parse(raw))?.use { it.readBytes() } ?: continue
+                    val entryName = "photos/photo_${++photoIndex}.jpg"
+                    photoBytes[entryName] = bytes
+                    array.put(i, "backup://"+entryName)
+                }
+            }
+            val byPart = obj.optJSONObject("photosByPart")
+            if (byPart != null) for (key in byPart.keys()) packArray(byPart.optJSONArray(key))
+            packArray(obj.optJSONArray("photos"))
+        }
+        val recordsCopy = JSONArray()
+        records.forEach { val copy = JSONObject(it.toString()); packPhotos(copy); recordsCopy.put(copy) }
+        backup.put("records", recordsCopy)
+        prefs.getString("draft", null)?.takeIf { it.isNotBlank() }?.let { raw ->
+            val draft = JSONObject(raw); packPhotos(draft); backup.put("draft", draft)
+        }
+        contentResolver.openOutputStream(destination)?.use { output ->
+            ZipOutputStream(output).use { zip ->
+                zip.putNextEntry(ZipEntry("backup.json")); zip.write(backup.toString().toByteArray(Charsets.UTF_8)); zip.closeEntry()
+                photoBytes.forEach { (name, bytes) -> zip.putNextEntry(ZipEntry(name)); zip.write(bytes); zip.closeEntry() }
+            }
+        } ?: throw Exception("Não foi possível gravar o arquivo")
+        Toast.makeText(this, "Backup criado: ${records.size} serviço(s) e ${photoBytes.size} foto(s).", Toast.LENGTH_LONG).show()
+    }
+
+    private fun importBackup(source: Uri) {
+        val entries = mutableMapOf<String, ByteArray>()
+        contentResolver.openInputStream(source)?.use { input ->
+            ZipInputStream(input).use { zip ->
+                var entry = zip.nextEntry
+                while (entry != null) {
+                    if (!entry.isDirectory && (entry.name == "backup.json" || entry.name.startsWith("photos/"))) entries[entry.name] = zip.readBytes()
+                    zip.closeEntry(); entry = zip.nextEntry
+                }
+            }
+        } ?: throw Exception("Não foi possível ler o arquivo")
+        val json = entries["backup.json"]?.toString(Charsets.UTF_8)?.let { JSONObject(it) } ?: throw Exception("Backup inválido")
+        if (json.optString("format") != "niw-funilaria-backup") throw Exception("Arquivo não é um backup da Niw Funilaria")
+        val photoDir = File(filesDir, "niw_backup_photos").apply { mkdirs() }
+        fun restorePhotos(obj: JSONObject) {
+            fun restoreArray(array: JSONArray?) {
+                if (array == null) return
+                for (i in 0 until array.length()) {
+                    val raw = array.optString(i)
+                    if (!raw.startsWith("backup://")) continue
+                    val name = raw.removePrefix("backup://")
+                    val bytes = entries[name] ?: continue
+                    val file = File(photoDir, name.substringAfterLast('/'))
+                    file.writeBytes(bytes); array.put(i, Uri.fromFile(file).toString())
+                }
+            }
+            val byPart = obj.optJSONObject("photosByPart")
+            if (byPart != null) for (key in byPart.keys()) restoreArray(byPart.optJSONArray(key))
+            restoreArray(obj.optJSONArray("photos"))
+        }
+        val imported = json.optJSONArray("records") ?: JSONArray()
+        val restored = mutableListOf<JSONObject>()
+        for (i in 0 until imported.length()) {
+            val item = imported.optJSONObject(i) ?: continue
+            restorePhotos(item); restored.add(item)
+        }
+        records.clear(); records.addAll(restored); saveRecords()
+        val draft = json.optJSONObject("draft")
+        if (draft != null) { restorePhotos(draft); prefs.edit().putString("draft", draft.toString()).apply() }
+        else prefs.edit().remove("draft").apply()
+        photoMap.keys().asSequence().toList().forEach { photoMap.remove(it) }
+        Toast.makeText(this, "Backup restaurado: ${records.size} serviço(s).", Toast.LENGTH_LONG).show()
+        showHome()
     }
 
     private fun loadRecords() {
