@@ -172,7 +172,15 @@ class MainActivity : Activity() {
         val boxIndex = records.indexOf(item)
         if (boxIndex < 0) return
         base(item.optString("model", "Serviço"), "DETALHES DO SERVIÇO")
-        serviceCard(item, true)
+        serviceCard(item, false)
+        val partList = item.optJSONArray("parts") ?: JSONArray()
+        label(root, "PEÇAS TRABALHADAS", 11, red, true)
+        label(root, (0 until partList.length()).joinToString(", ") { partList.optString(it) }.ifBlank { "Nenhuma peça informada" }, 14, white)
+        if (item.optString("notes").isNotBlank()) {
+            label(root, "OBSERVAÇÕES", 11, red, true)
+            label(root, item.optString("notes"), 14, white)
+        }
+        label(root, "FOTOS DO SERVIÇO", 11, red, true)
         val byPart = item.optJSONObject("photosByPart") ?: JSONObject()
         for (part in byPart.keys()) {
             val photos = byPart.optJSONArray(part) ?: JSONArray()
@@ -301,7 +309,7 @@ class MainActivity : Activity() {
                     put("value", amount)
                     put("notes", notes.text.toString().trim())
                     put("parts", JSONArray(selected))
-                    put("photosByPart", photoMap)
+                    put("photosByPart", JSONObject(photoMap.toString()))
                 }
                 if (editIndex != null && editIndex in records.indices) records[editIndex] = obj else records.add(obj)
                 saveRecords()
