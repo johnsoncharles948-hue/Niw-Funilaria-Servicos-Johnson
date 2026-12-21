@@ -235,7 +235,7 @@ class MainActivity : Activity() {
                 put("value", value.text.toString())
                 put("notes", notes.text.toString())
                 put("parts", JSONArray(checks.filter { it.isChecked }.map { it.text.toString() }))
-                put("photosByPart", photoMap)
+                put("photosByPart", JSONObject(photoMap.toString()))
             }
             prefs.edit().putString("draft", draft.toString()).apply()
         }
