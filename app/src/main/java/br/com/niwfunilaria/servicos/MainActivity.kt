@@ -73,10 +73,32 @@ class MainActivity : Activity() {
             setBackgroundColor(bg)
         }
         setContentView(ScrollView(this).apply { isFillViewport = true; addView(root) })
-        label(root, "NIW  /  FUNILARIA SERVIÇOS JOHNSON", 10, red, true)
+        val brand = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            setPadding(12, 10, 12, 10)
+            background = shape(Color.rgb(22, 22, 27), 16)
+        }
+        val mark = ImageView(this).apply {
+            setImageResource(R.drawable.niw_logo)
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            contentDescription = "Marca Niw Funilaria"
+        }
+        brand.addView(mark, LinearLayout.LayoutParams(48, 48))
+        val brandText = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(12, 0, 0, 0)
+        }
+        label(brandText, "NIW FUNILARIA", 14, white, true)
+        label(brandText, "SERVIÇOS JOHNSON", 10, muted, true)
+        brand.addView(brandText, LinearLayout.LayoutParams(0, -2, 1f))
+        label(brand, "●", 12, red, true)
+        root.addView(brand, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 0, 0, 18) })
         label(root, title, 25, white, true)
         if (subtitle.isNotBlank()) label(root, subtitle, 11, muted)
-        root.addView(View(this), LinearLayout.LayoutParams(1, 8))
+        val accent = View(this).apply { setBackgroundColor(red) }
+        root.addView(accent, LinearLayout.LayoutParams(42, 3).apply { setMargins(0, 10, 0, 9) })
+        root.addView(View(this), LinearLayout.LayoutParams(1, 4))
     }
 
     private fun label(parent: LinearLayout, value: String, size: Int = 15, color: Int = white, bold: Boolean = false) {
@@ -159,6 +181,8 @@ class MainActivity : Activity() {
 
     private fun money(v: Double) = NumberFormat.getCurrencyInstance(Locale("pt", "BR")).format(v)
 
+    private fun todayDate(): String = java.text.SimpleDateFormat("dd/MM/yyyy", Locale("pt", "BR")).format(java.util.Date())
+
 
     @Suppress("DEPRECATION")
     override fun onBackPressed() {
@@ -209,9 +233,10 @@ class MainActivity : Activity() {
             }
         }
         root.addView(hero, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 7, 0, 10) })
-        label(hero, "VALOR TOTAL REGISTRADO", 11, muted, true)
+        label(hero, "FATURAMENTO REGISTRADO EM SERVIÇOS", 11, muted, true)
         label(hero, money(records.sumOf { it.optDouble("value") }), 31, red, true)
-        label(hero, "Soma de todos os serviços cadastrados", 11, muted)
+        label(hero, "Polimentos: " + money(polishRecords.sumOf { it.optDouble("value") }), 12, white, true)
+        label(hero, "Serviços e polimentos continuam em controles separados.", 10, muted)
         val metrics = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         fun metric(parent: LinearLayout, icon: String, caption: String, value: String) {
             val cell = LinearLayout(this).apply {
@@ -393,7 +418,6 @@ class MainActivity : Activity() {
 
     private fun showForm(editIndex: Int? = null) {
         editingIndex = editIndex
-        editingIndex = editIndex
         val existing = editIndex?.let { records.getOrNull(it) }
         base(if (existing == null) "Novo serviço" else "Editar serviço", if (existing == null) "Cadastre o veículo, as peças trabalhadas e o valor total." else "Altere os dados, peças e fotos deste serviço.")
         val savedDraft = try { if (existing != null) JSONObject(existing.toString()) else JSONObject(prefs.getString("draft", "{}") ?: "{}") } catch (_: Exception) { JSONObject() }
@@ -412,11 +436,15 @@ class MainActivity : Activity() {
         val colorOptions = (vehicleColors + records.map { it.optString("color") } + savedDraft.optString("color")).filter { it.isNotBlank() }.distinct()
         val model = suggestionField("Modelo do veículo (ex.: Gol)", modelOptions)
         val color = suggestionField("Cor do veículo", colorOptions)
-        val date = field("Data de entrada (DD/MM/AAAA)")
-        val value = field("Valor total do serviço (R$)")
+        val date = field("Data de entrada (DD/MM/AAAA)").apply {
+            inputType = android.text.InputType.TYPE_CLASS_DATETIME or android.text.InputType.TYPE_DATETIME_VARIATION_DATE
+        }
+        val value = field("Valor total do serviço (R$)").apply {
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
+        }
         model.setText(savedDraft.optString("model"))
         color.setText(savedDraft.optString("color"))
-        date.setText(savedDraft.optString("date"))
+        date.setText(savedDraft.optString("date").ifBlank { if (existing == null) todayDate() else "" })
         value.setText(savedDraft.optString("value"))
         details.addView(model); details.addView(color); details.addView(date); details.addView(value)
         val partsBox = card(root)
@@ -755,13 +783,17 @@ class MainActivity : Activity() {
         label(form, "DADOS DO VEÍCULO", 11, red, true)
         val model = suggestionField("Modelo do veículo (ex.: Gol)", (vehicleModels + polishRecords.map { it.optString("model") }).filter { it.isNotBlank() }.distinct())
         val color = suggestionField("Cor do veículo", (vehicleColors + polishRecords.map { it.optString("color") }).filter { it.isNotBlank() }.distinct())
-        val date = field("Data do polimento (DD/MM/AAAA)")
+        val date = field("Data do polimento (DD/MM/AAAA)").apply {
+            inputType = android.text.InputType.TYPE_CLASS_DATETIME or android.text.InputType.TYPE_DATETIME_VARIATION_DATE
+        }
         val type = suggestionField("Tipo de polimento", listOf("Polimento comercial", "Polimento técnico", "Polimento de 1 etapa", "Polimento de 2 etapas", "Polimento de 3 etapas", "Espelhamento", "Cristalização", "Outro"))
-        val value = field("Preço cobrado (R$)")
+        val value = field("Preço cobrado (R$)").apply {
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
+        }
         val notes = field("Observações (opcional)", false)
         model.setText(existing?.optString("model") ?: "")
         color.setText(existing?.optString("color") ?: "")
-        date.setText(existing?.optString("date") ?: "")
+        date.setText(existing?.optString("date") ?: todayDate())
         type.setText(existing?.optString("polishType") ?: "")
         value.setText(existing?.optString("value") ?: "")
         notes.setText(existing?.optString("notes") ?: "")
@@ -852,7 +884,7 @@ class MainActivity : Activity() {
                 photoBytes.forEach { (name, bytes) -> zip.putNextEntry(ZipEntry(name)); zip.write(bytes); zip.closeEntry() }
             }
         } ?: throw Exception("Não foi possível gravar o arquivo")
-        Toast.makeText(this, "Backup criado: ${records.size} serviço(s) e ${photoBytes.size} foto(s).", Toast.LENGTH_LONG).show()
+        Toast.makeText(this, "Backup completo: ${records.size} serviço(s), ${polishRecords.size} polimento(s) e ${photoBytes.size} foto(s).", Toast.LENGTH_LONG).show()
     }
 
     private fun importBackup(source: Uri) {
