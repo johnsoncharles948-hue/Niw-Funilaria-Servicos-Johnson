@@ -27,7 +27,8 @@ class MainActivity : Activity() {
     private val prefs by lazy { getSharedPreferences("niw_servicos", Context.MODE_PRIVATE) }
     private val records = mutableListOf<JSONObject>()
     private lateinit var root: LinearLayout
-    private val selectedPhotos = mutableListOf<String>()
+    private var pendingPhotoPart = ""
+    private val photoMap = JSONObject()
     private val parts = listOf("Capô", "Teto", "Porta dianteira esquerda", "Porta dianteira direita", "Porta traseira esquerda", "Porta traseira direita", "Para-lama esquerdo", "Para-lama direito", "Para-choque dianteiro", "Para-choque traseiro", "Lateral esquerda", "Lateral direita", "Porta-malas", "Colunas", "Caixa de ar")
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -102,11 +103,11 @@ class MainActivity : Activity() {
         label(services, "SERVIÇOS", 10, muted, true)
         label(services, records.size.toString(), 23, white, true)
         label(photos, "FOTOS", 10, muted, true)
-        label(photos, records.sumOf { it.optJSONArray("photos")?.length() ?: 0 }.toString(), 23, white, true)
+        label(photos, records.sumOf { photoCount(it) }.toString(), 23, white, true)
         stats.addView(services, LinearLayout.LayoutParams(0, -2, 1f))
         stats.addView(photos, LinearLayout.LayoutParams(0, -2, 1f))
         summary.addView(stats)
-        button(root, "+  NOVO SERVIÇO", true) { showForm() }
+        button(root, "+  NOVO SERVIÇO", true) { photoMap.keys().asSequence().toList().forEach { photoMap.remove(it) }; showForm() }
         val shortcuts = card(root)
         label(shortcuts, "ACESSO RÁPIDO", 11, muted, true)
         button(shortcuts, "Histórico de serviços  ›") { showHistory() }
@@ -138,8 +139,10 @@ class MainActivity : Activity() {
             val arr = item.optJSONArray("parts") ?: JSONArray()
             label(box, "Peças: " + (0 until arr.length()).joinToString(", ") { arr.optString(it) }, 13, white)
             if (item.optString("notes").isNotBlank()) label(box, "Observações: " + item.optString("notes"), 13, muted)
-            val photos = item.optJSONArray("photos") ?: JSONArray()
-            if (photos.length() > 0) label(box, "📷  " + photos.length() + " foto(s) anexada(s)", 12, red, true)
+            val totalPhotos = photoCount(item)
+            if (totalPhotos > 0) label(box, "📷  " + totalPhotos + " foto(s) anexada(s)", 12, red, true)
+            val byPart = item.optJSONObject("photosByPart")
+            if (byPart != null) for (key in byPart.keys()) { val n = byPart.optJSONArray(key)?.length() ?: 0; if (n > 0) label(box, "• $key: $n foto(s)", 12, muted) }
         }
     }
 
@@ -164,7 +167,6 @@ class MainActivity : Activity() {
     }
 
     private fun showForm() {
-        selectedPhotos.clear()
         base("Novo serviço", "Cadastre o veículo, as peças trabalhadas e o valor total.")
         val details = card(root)
         label(details, "DADOS DO VEÍCULO", 11, red, true)
@@ -185,15 +187,33 @@ class MainActivity : Activity() {
             checks.add(cb); partsBox.addView(cb)
         }
         val extra = card(root)
-        label(extra, "FOTOS E OBSERVAÇÕES", 11, red, true)
-        button(extra, "＋  ADICIONAR FOTOS", true) {
-            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-                addCategory(Intent.CATEGORY_OPENABLE); type = "image/*"
-                putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+        label(extra, "FOTOS POR PEÇA", 11, red, true)
+        label(extra, "Marque as peças acima. Cada uma terá seu próprio botão para adicionar fotos.", 12, muted)
+        val photoCategories = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        extra.addView(photoCategories)
+        fun refreshPhotoCategories() {
+            photoCategories.removeAllViews()
+            checks.filter { it.isChecked }.forEach { cb ->
+                val part = cb.text.toString()
+                val category = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(11, 9, 11, 9); background = shape(panel2, 12) }
+                label(category, part.uppercase(Locale.getDefault()), 13, white, true)
+                label(category, (photoMap.optJSONArray(part)?.length() ?: 0).toString() + " foto(s) nesta peça", 12, muted)
+                button(category, "＋  ADICIONAR FOTOS DE $part", true) {
+                    pendingPhotoPart = part
+                    val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE); type = "image/*"
+                        putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+                    }
+                    startActivityForResult(intent, 410)
+                }
+                photoCategories.addView(category, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 5, 0, 5) })
             }
-            startActivityForResult(intent, 410)
+            if (checks.none { it.isChecked }) label(photoCategories, "Nenhuma peça selecionada ainda.", 12, muted)
         }
+        checks.forEach { cb -> cb.setOnCheckedChangeListener { _, _ -> refreshPhotoCategories() } }
+        refreshPhotoCategories()
+        label(extra, "OBSERVAÇÕES", 11, red, true)
         val notes = field("Observações do serviço", false)
         extra.addView(notes)
         button(root, "SALVAR SERVIÇO", true) {
@@ -209,7 +229,7 @@ class MainActivity : Activity() {
                     put("value", amount)
                     put("notes", notes.text.toString().trim())
                     put("parts", JSONArray(selected))
-                    put("photos", JSONArray(selectedPhotos))
+                    put("photosByPart", photoMap)
                 }
                 records.add(obj); saveRecords()
                 Toast.makeText(this, "Serviço salvo com sucesso!", Toast.LENGTH_SHORT).show()
@@ -223,19 +243,20 @@ class MainActivity : Activity() {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == 410 && resultCode == RESULT_OK && data != null) {
             try {
+                if (pendingPhotoPart.isBlank()) return
+                val list = photoMap.optJSONArray(pendingPhotoPart) ?: JSONArray()
+                var added = 0
+                fun addPhoto(uri: Uri) {
+                    try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {}
+                    list.put(uri.toString()); added++
+                }
                 if (data.clipData != null) {
                     val clip = data.clipData!!
-                    for (i in 0 until clip.itemCount) {
-                        val uri = clip.getItemAt(i).uri
-                        contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                        selectedPhotos.add(uri.toString())
-                    }
-                } else if (data.data != null) {
-                    val uri = data.data!!
-                    contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    selectedPhotos.add(uri.toString())
-                }
-                Toast.makeText(this, selectedPhotos.size.toString() + " foto(s) selecionada(s).", Toast.LENGTH_SHORT).show()
+                    for (i in 0 until clip.itemCount) addPhoto(clip.getItemAt(i).uri)
+                } else if (data.data != null) addPhoto(data.data!!)
+                photoMap.put(pendingPhotoPart, list)
+                Toast.makeText(this, "$added foto(s) adicionada(s) em $pendingPhotoPart.", Toast.LENGTH_SHORT).show()
+                showForm()
             } catch (_: Exception) {
                 Toast.makeText(this, "Não foi possível acessar uma das fotos.", Toast.LENGTH_SHORT).show()
             }
@@ -271,30 +292,76 @@ class MainActivity : Activity() {
         bottomNav("history")
     }
 
+    private fun openPhoto(uri: Uri, title: String) {
+        val image = ImageView(this).apply {
+            setImageURI(uri)
+            adjustViewBounds = true
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setBackgroundColor(Color.BLACK)
+        }
+        val dialog = android.app.Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
+        val layout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.BLACK)
+            setPadding(12, 18, 12, 12)
+        }
+        val heading = TextView(this).apply {
+            text = title + "   ×"
+            textSize = 17f
+            setTextColor(white)
+            setPadding(8, 8, 8, 16)
+            setOnClickListener { dialog.dismiss() }
+        }
+        layout.addView(heading)
+        layout.addView(image, LinearLayout.LayoutParams(-1, 0, 1f))
+        dialog.setContentView(layout)
+        dialog.show()
+    }
+
     private fun showGallery() {
-        base("Galeria", "Fotos anexadas aos serviços cadastrados.")
+        base("Galeria por serviço", "Abra qualquer foto tocando nela. As imagens ficam separadas por veículo e peça.")
         var count = 0
         records.reversed().forEach { item ->
-            val photos = item.optJSONArray("photos") ?: JSONArray()
-            if (photos.length() > 0) {
+            val byPart = item.optJSONObject("photosByPart") ?: JSONObject()
+            val legacy = item.optJSONArray("photos")
+            if (byPart.length() > 0 || (legacy?.length() ?: 0) > 0) {
                 val box = card(root)
-                label(box, item.optString("model") + " • " + item.optString("date"), 14, white, true)
-                for (i in 0 until photos.length()) {
-                    try {
+                label(box, item.optString("model") + " • " + item.optString("date"), 16, white, true)
+                for (part in byPart.keys()) {
+                    val photos = byPart.optJSONArray(part) ?: JSONArray()
+                    if (photos.length() == 0) continue
+                    label(box, "$part  •  ${photos.length()} foto(s)", 13, red, true)
+                    for (i in 0 until photos.length()) {
+                        val uri = Uri.parse(photos.optString(i))
                         val image = ImageView(this).apply {
-                            setImageURI(Uri.parse(photos.optString(i)))
+                            setImageURI(uri)
                             scaleType = ImageView.ScaleType.CENTER_CROP
+                            contentDescription = "Abrir foto de $part"
+                            setOnClickListener { openPhoto(uri, item.optString("model") + " • " + part) }
                         }
                         box.addView(image, LinearLayout.LayoutParams(-1, 210).apply { setMargins(0, 5, 0, 5) })
                         count++
-                    } catch (_: Exception) { label(box, "Foto indisponível", 12, muted) }
+                    }
+                }
+                if ((legacy?.length() ?: 0) > 0) {
+                    label(box, "Fotos antigas • sem categoria", 12, muted)
+                    for (i in 0 until legacy!!.length()) {
+                        val uri = Uri.parse(legacy.optString(i))
+                        val image = ImageView(this).apply {
+                            setImageURI(uri)
+                            scaleType = ImageView.ScaleType.CENTER_CROP
+                            setOnClickListener { openPhoto(uri, item.optString("model") + " • Foto antiga") }
+                        }
+                        box.addView(image, LinearLayout.LayoutParams(-1, 210).apply { setMargins(0, 5, 0, 5) })
+                        count++
+                    }
                 }
             }
         }
         if (count == 0) {
             val empty = card(root)
             label(empty, "Sua galeria está vazia", 17, white, true)
-            label(empty, "As fotos adicionadas no cadastro aparecerão aqui.", 13, muted)
+            label(empty, "As fotos aparecerão dentro de cada serviço, separadas pelas peças.", 13, muted)
         }
         bottomNav("gallery")
     }
@@ -322,6 +389,14 @@ class MainActivity : Activity() {
             label(c, entry.value.size.toString() + " serviço(s)  •  " + money(entry.value.sumOf { it.optDouble("value") }), 14, red, true)
         }
         bottomNav("report")
+    }
+
+    private fun photoCount(item: JSONObject): Int {
+        val byPart = item.optJSONObject("photosByPart")
+        var total = 0
+        if (byPart != null) for (key in byPart.keys()) total += byPart.optJSONArray(key)?.length() ?: 0
+        total += item.optJSONArray("photos")?.length() ?: 0
+        return total
     }
 
     private fun loadRecords() {
