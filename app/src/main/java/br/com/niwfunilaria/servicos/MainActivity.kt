@@ -333,16 +333,16 @@ class MainActivity : Activity() {
         }
     }
 
-    private inner class ActionIcon(private val kind: String) : View(this@MainActivity) {
+    private inner class ActionIcon(private val kind: String, private val selected: Boolean = true) : View(this@MainActivity) {
         private val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
         override fun onDraw(canvas: android.graphics.Canvas) {
             super.onDraw(canvas)
             canvas.save()
             canvas.scale(width / 44f, height / 44f)
             p.style = android.graphics.Paint.Style.FILL
-            p.color = Color.rgb(52, 12, 19)
+            p.color = if (selected) Color.rgb(52, 12, 19) else Color.rgb(24, 24, 29)
             canvas.drawRoundRect(0f, 0f, 44f, 44f, 12f, 12f, p)
-            p.color = Color.rgb(255, 47, 58)
+            p.color = if (selected) Color.rgb(255, 47, 58) else muted
             p.style = android.graphics.Paint.Style.STROKE
             p.strokeWidth = 2.2f
             p.strokeCap = android.graphics.Paint.Cap.ROUND
@@ -350,10 +350,13 @@ class MainActivity : Activity() {
             fun line(x: Float, y: Float, xx: Float, yy: Float) { canvas.drawLine(x,y,xx,yy,p) }
             fun rect(l: Float,t: Float,r: Float,b: Float) { canvas.drawRoundRect(l,t,r,b,2f,2f,p) }
             when (kind) {
+                "Início" -> { line(10f,22f,22f,11f); line(22f,11f,34f,22f); line(14f,20f,14f,33f); line(14f,33f,30f,33f); line(30f,33f,30f,20f); rect(20f,25f,25f,33f) }
                 "Histórico" -> { canvas.drawCircle(22f,22f,10f,p); line(22f,16f,22f,22f); line(22f,22f,27f,25f) }
                 "Galeria" -> { rect(11f,13f,33f,31f); line(13f,28f,19f,22f); line(19f,22f,24f,26f); line(24f,26f,29f,20f); canvas.drawCircle(18f,18f,2f,p) }
                 "Relatórios" -> { line(11f,32f,33f,32f); line(16f,28f,16f,22f); line(22f,28f,22f,15f); line(28f,28f,28f,19f) }
                 "Polimentos" -> { line(22f,11f,25f,20f); line(25f,20f,33f,23f); line(33f,23f,25f,26f); line(25f,26f,22f,34f); line(22f,34f,19f,26f); line(19f,26f,11f,23f); line(11f,23f,19f,20f); line(19f,20f,22f,11f) }
+                "Novo serviço" -> { rect(10f,17f,34f,32f); rect(17f,12f,27f,17f); line(10f,23f,34f,23f); rect(20f,21f,24f,26f) }
+                "Novo polimento" -> { line(13f,31f,29f,15f); line(22f,12f,25f,18f); line(28f,20f,34f,23f); line(29f,11f,32f,14f) }
                 else -> { rect(13f,13f,31f,31f); line(22f,17f,22f,27f); line(17f,22f,27f,22f) }
             }
             canvas.restore()
@@ -430,11 +433,7 @@ class MainActivity : Activity() {
                     }
                 }
             }
-            val glyph = when(item.second) { "home" -> "⌂"; "report" -> "▥"; "gallery" -> "▣"; else -> "◷" }
-            cell.addView(TextView(this).apply {
-                text = glyph; textSize = 25f; gravity = android.view.Gravity.CENTER
-                setTextColor(if (selected) red else muted)
-            })
+            cell.addView(ActionIcon(item.first, selected), LinearLayout.LayoutParams(dp(30), dp(30)))
             cell.addView(TextView(this).apply {
                 text = item.first; textSize = 11f; gravity = android.view.Gravity.CENTER
                 setTextColor(if (selected) red else muted)
