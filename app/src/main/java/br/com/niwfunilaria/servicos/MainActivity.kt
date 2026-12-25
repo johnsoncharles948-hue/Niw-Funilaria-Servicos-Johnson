@@ -199,29 +199,30 @@ class MainActivity : Activity() {
 
     private fun showHome() {
         base("Painel", "SUA OFICINA • VISÃO GERAL")
+        root.removeAllViews()
+        val brand = BrandArt()
+        root.addView(brand, LinearLayout.LayoutParams(-1, dp(132)))
         val banner = ImageView(this).apply {
             setImageResource(R.drawable.niw_banner)
-            scaleType = ImageView.ScaleType.FIT_CENTER
+            scaleType = ImageView.ScaleType.CENTER_CROP
             contentDescription = "Niw Funilaria e Pintura"
-            background = shape(Color.BLACK, 18)
+            background = shape(Color.BLACK, dp(16))
             clipToOutline = true
         }
-        root.addView(banner, LinearLayout.LayoutParams(-1, (resources.displayMetrics.widthPixels * 0.72f).toInt()).apply { setMargins(0, 0, 0, 14) })
-        label(root, "VISÃO GERAL", 13, white, true)
+        root.addView(banner, LinearLayout.LayoutParams(-1, dp(142)).apply { setMargins(0, dp(8), 0, dp(12)) })
         val hero = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(18, 17, 18, 17)
             background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.rgb(43, 25, 27), Color.rgb(25, 25, 30))).apply {
+                intArrayOf(Color.rgb(47, 12, 18), Color.rgb(13, 14, 19))).apply {
                 cornerRadius = 20f
-                setStroke(1, Color.rgb(105, 43, 45))
+                setStroke(dp(1), Color.rgb(224, 42, 53))
             }
         }
         root.addView(hero, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 7, 0, 10) })
         label(hero, "FATURAMENTO REGISTRADO EM SERVIÇOS", 11, muted, true)
-        label(hero, money(records.sumOf { it.optDouble("value") }), 31, red, true)
+        label(hero, money(records.sumOf { it.optDouble("value") }), 32, white, true)
         label(hero, "Polimentos: " + money(polishRecords.sumOf { it.optDouble("value") }), 12, white, true)
-        label(hero, "Serviços e polimentos continuam em controles separados.", 10, muted)
         val metrics = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         fun metric(parent: LinearLayout, icon: String, caption: String, value: String) {
             val cell = LinearLayout(this).apply {
@@ -301,6 +302,46 @@ class MainActivity : Activity() {
         bottomNav("home")
     }
 
+    private fun dp(n: Int) = (n * resources.displayMetrics.density + 0.5f).toInt()
+
+    private inner class BrandArt : View(this@MainActivity) {
+        private val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        override fun onDraw(canvas: android.graphics.Canvas) {
+            val w = width.toFloat()
+            val h = height.toFloat()
+            canvas.drawColor(Color.BLACK)
+            p.color = Color.rgb(195, 18, 35)
+            p.strokeWidth = 2f
+            for (i in 0..2) {
+                val x = w * .78f + i * 9f
+                canvas.drawLine(x, h * .95f, w, h * .12f + i * 9f, p)
+            }
+            canvas.save()
+            canvas.scale(w / 340f, h / 132f)
+            val path = android.graphics.Path().apply {
+                moveTo(50f, 39f); cubicTo(86f, 24f, 112f, 3f, 166f, 8f)
+                cubicTo(199f, 8f, 217f, 24f, 250f, 28f)
+                cubicTo(269f, 30f, 282f, 35f, 290f, 41f)
+            }
+            p.style = android.graphics.Paint.Style.STROKE
+            p.strokeWidth = 3f; p.color = Color.rgb(244, 26, 39)
+            canvas.drawPath(path, p)
+            p.style = android.graphics.Paint.Style.FILL
+            p.textAlign = android.graphics.Paint.Align.CENTER
+            p.typeface = Typeface.create("sans-serif-black", Typeface.BOLD_ITALIC)
+            p.textSize = 63f
+            p.shader = android.graphics.LinearGradient(0f, 27f, 0f, 79f, intArrayOf(Color.WHITE, Color.rgb(150, 157, 169), Color.WHITE), null, android.graphics.Shader.TileMode.CLAMP)
+            canvas.drawText("NIW", 170f, 78f, p)
+            p.shader = null
+            p.color = Color.WHITE; p.textSize = 21f
+            canvas.drawText("FUNILARIA E PINTURA", 170f, 103f, p)
+            p.typeface = Typeface.DEFAULT_BOLD; p.textSize = 9f
+            p.color = Color.LTGRAY
+            canvas.drawText("RETOQUES  •  POLIMENTOS  •  SOLDAS", 170f, 122f, p)
+            canvas.restore()
+        }
+    }
+
     private inner class ActionIcon(private val kind: String) : View(this@MainActivity) {
         private val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
         override fun onDraw(canvas: android.graphics.Canvas) {
@@ -308,9 +349,9 @@ class MainActivity : Activity() {
             canvas.save()
             canvas.scale(width / 44f, height / 44f)
             p.style = android.graphics.Paint.Style.FILL
-            p.color = Color.rgb(55, 29, 34)
+            p.color = Color.rgb(52, 12, 19)
             canvas.drawRoundRect(0f, 0f, 44f, 44f, 12f, 12f, p)
-            p.color = Color.rgb(255, 91, 85)
+            p.color = Color.rgb(255, 47, 58)
             p.style = android.graphics.Paint.Style.STROKE
             p.strokeWidth = 2.2f
             p.strokeCap = android.graphics.Paint.Cap.ROUND
@@ -330,8 +371,9 @@ class MainActivity : Activity() {
 
     private fun homeTile(parent: LinearLayout, icon: String, title: String, subtitle: String, column: Int, action: () -> Unit) {
         val tile = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(13, 13, 10, 13)
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            setPadding(dp(10), dp(12), dp(8), dp(12))
             background = GradientDrawable().apply {
                 setColor(Color.rgb(25, 25, 30))
                 cornerRadius = 15f
@@ -341,9 +383,11 @@ class MainActivity : Activity() {
             isFocusable = true
             setOnClickListener { action() }
         }
-        tile.addView(ActionIcon(title), LinearLayout.LayoutParams(44, 44).apply { setMargins(0, 0, 0, 8) })
-        label(tile, title, 14, white, true)
-        label(tile, subtitle, 10, muted)
+        tile.addView(ActionIcon(title), LinearLayout.LayoutParams(dp(38), dp(38)).apply { setMargins(0, 0, dp(8), 0) })
+        val textBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        label(textBox, title, 14, white, true)
+        label(textBox, subtitle, 10, muted)
+        tile.addView(textBox, LinearLayout.LayoutParams(0, -2, 1f))
         parent.addView(tile, LinearLayout.LayoutParams(0, -2, 1f).apply {
             setMargins(if (column == 0) 0 else 5, 4, if (column == 0) 5 else 0, 4)
         })
