@@ -246,7 +246,6 @@ class MainActivity : Activity() {
         val r3 = row()
         homeTile(r3, "", "Polimentos", "Gerenciar", 0) { showPolishHome() }
         homeTile(r3, "", "Novo polimento", "Registrar", 1) { showPolishForm() }
-        bottomNav("home")
         val backupBox = card(root)
         label(backupBox, "SEGURANÇA DOS DADOS", 11, red, true)
         button(backupBox, "FAZER BACKUP COMPLETO", true) {
@@ -259,6 +258,7 @@ class MainActivity : Activity() {
         }
         label(root, "ATIVIDADE RECENTE", 13, white, true)
         records.takeLast(3).reversed().forEach { serviceCard(it, true) }
+        bottomNav("home")
     }
 
     private inner class AutomotiveBanner : View(this@MainActivity) {
@@ -410,12 +410,17 @@ class MainActivity : Activity() {
     }
 
     private fun bottomNav(active: String) {
-        val nav = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, 10, 0, 0) }
-        listOf("Início" to "home", "Histórico" to "history", "Galeria" to "gallery", "Relatórios" to "report").forEach { item ->
-            nav.addView(TextView(this).apply {
-                text = item.first; gravity = android.view.Gravity.CENTER; textSize = 11f
-                typeface = Typeface.DEFAULT_BOLD; setTextColor(if (active == item.second) red else muted)
-                setPadding(2, 13, 2, 13)
+        val nav = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(dp(4), dp(5), dp(4), dp(6))
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.rgb(31, 14, 20), Color.BLACK)).apply { setStroke(dp(1), Color.rgb(125, 24, 36)) }
+        }
+        listOf("Início" to "home", "Relatórios" to "report", "Galeria" to "gallery", "Histórico" to "history").forEach { item ->
+            val selected = active == item.second
+            val cell = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = android.view.Gravity.CENTER
+                setPadding(0, dp(4), 0, dp(4))
                 setOnClickListener {
                     when (item.second) {
                         "home" -> showHome()
@@ -424,9 +429,26 @@ class MainActivity : Activity() {
                         else -> showReport()
                     }
                 }
-            }, LinearLayout.LayoutParams(0, -2, 1f))
+            }
+            val glyph = when(item.second) { "home" -> "⌂"; "report" -> "▥"; "gallery" -> "▣"; else -> "◷" }
+            cell.addView(TextView(this).apply {
+                text = glyph; textSize = 25f; gravity = android.view.Gravity.CENTER
+                setTextColor(if (selected) red else muted)
+            })
+            cell.addView(TextView(this).apply {
+                text = item.first; textSize = 11f; gravity = android.view.Gravity.CENTER
+                setTextColor(if (selected) red else muted)
+            })
+            nav.addView(cell, LinearLayout.LayoutParams(0, -2, 1f))
         }
-        root.addView(nav)
+        val scroll = root.parent as? ScrollView
+        if (scroll != null) {
+            (scroll.parent as? android.view.ViewGroup)?.removeView(scroll)
+            val shell = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(bg) }
+            shell.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+            shell.addView(nav, LinearLayout.LayoutParams(-1, -2))
+            setContentView(shell)
+        } else root.addView(nav)
     }
 
     private fun openService(item: JSONObject) {
