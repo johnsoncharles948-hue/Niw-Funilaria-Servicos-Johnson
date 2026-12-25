@@ -213,7 +213,7 @@ class MainActivity : Activity() {
         }
         banner.addView(bannerImage, android.widget.FrameLayout.LayoutParams(-1, -1))
         val bannerText = TextView(this).apply {
-            text = "QUALIDADE\\nEM CADA\\nDETALHE"
+            text = "QUALIDADE\nEM CADA\nDETALHE"
             textSize = 17f
             typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD_ITALIC)
             setTextColor(Color.WHITE)
