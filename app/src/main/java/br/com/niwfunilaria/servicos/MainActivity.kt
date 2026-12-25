@@ -206,22 +206,7 @@ class MainActivity : Activity() {
             background = GradientDrawable().apply { setColor(Color.BLACK); cornerRadius = dp(16).toFloat(); setStroke(dp(1), Color.rgb(220, 25, 42)) }
             clipToOutline = true
         }
-        val bannerImage = ImageView(this).apply {
-            setImageResource(R.drawable.niw_car_banner)
-            scaleType = ImageView.ScaleType.CENTER_CROP
-            contentDescription = "Carro preto em cabine de pintura com pistola de tinta"
-        }
-        banner.addView(bannerImage, android.widget.FrameLayout.LayoutParams(-1, -1))
-        val bannerText = TextView(this).apply {
-            text = "QUALIDADE\nEM CADA\nDETALHE"
-            textSize = 17f
-            typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD_ITALIC)
-            setTextColor(Color.WHITE)
-            gravity = android.view.Gravity.CENTER
-            setShadowLayer(8f, 1f, 2f, Color.BLACK)
-            setPadding(dp(4), dp(4), dp(4), dp(4))
-        }
-        banner.addView(bannerText, android.widget.FrameLayout.LayoutParams(dp(112), -2, android.view.Gravity.RIGHT or android.view.Gravity.CENTER_VERTICAL).apply { rightMargin = dp(8) })
+        banner.addView(AutomotiveHeroArt(), android.widget.FrameLayout.LayoutParams(-1, -1))
         root.addView(banner, LinearLayout.LayoutParams(-1, dp(156)).apply { setMargins(0, dp(8), 0, dp(14)) })
         val hero = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -317,6 +302,97 @@ class MainActivity : Activity() {
             p.typeface = Typeface.DEFAULT_BOLD; p.textSize = 9f
             p.color = Color.LTGRAY
             canvas.drawText("RETOQUES  •  POLIMENTOS  •  SOLDAS", 170f, 122f, p)
+            canvas.restore()
+        }
+    }
+
+    private inner class AutomotiveHeroArt : View(this@MainActivity) {
+        private val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.FILTER_BITMAP_FLAG)
+        override fun onDraw(canvas: android.graphics.Canvas) {
+            super.onDraw(canvas)
+            val sx = width / 700f
+            val sy = height / 180f
+            canvas.save()
+            canvas.scale(sx, sy)
+            canvas.drawColor(Color.rgb(5, 5, 8))
+            p.shader = android.graphics.LinearGradient(0f, 0f, 700f, 180f,
+                intArrayOf(Color.rgb(10, 12, 18), Color.rgb(35, 7, 13), Color.BLACK), null, android.graphics.Shader.TileMode.CLAMP)
+            canvas.drawRect(0f, 0f, 700f, 180f, p)
+            p.shader = null
+            // Faixas de luz vermelha no fundo
+            p.style = android.graphics.Paint.Style.STROKE
+            p.strokeWidth = 5f
+            p.color = Color.rgb(105, 12, 24)
+            for (i in 0..5) canvas.drawLine(i * 22f, 0f, i * 22f + 65f, 180f, p)
+            for (i in 0..4) canvas.drawLine(420f + i * 45f, 0f, 365f + i * 45f, 180f, p)
+            p.style = android.graphics.Paint.Style.FILL
+            // reflexo de cabine
+            p.shader = android.graphics.LinearGradient(0f, 75f, 0f, 170f,
+                intArrayOf(0x00ff263d, 0x88ff172d.toInt(), 0x00ff172d), null, android.graphics.Shader.TileMode.CLAMP)
+            canvas.drawRect(0f, 70f, 475f, 180f, p)
+            p.shader = null
+            // carro esportivo: carroceria
+            val body = android.graphics.Path().apply {
+                moveTo(28f, 125f); cubicTo(42f, 111f, 83f, 103f, 112f, 98f)
+                lineTo(158f, 55f); cubicTo(176f, 38f, 206f, 34f, 260f, 36f)
+                lineTo(340f, 43f); cubicTo(375f, 46f, 399f, 68f, 424f, 88f)
+                lineTo(457f, 100f); lineTo(477f, 119f); lineTo(468f, 145f)
+                lineTo(38f, 145f); close()
+            }
+            p.shader = android.graphics.LinearGradient(0f, 40f, 0f, 150f,
+                intArrayOf(Color.rgb(95, 101, 112), Color.rgb(12, 15, 22), Color.BLACK), null, android.graphics.Shader.TileMode.CLAMP)
+            canvas.drawPath(body, p); p.shader = null
+            p.style = android.graphics.Paint.Style.STROKE; p.strokeWidth = 3f; p.color = Color.rgb(170, 178, 190)
+            canvas.drawPath(body, p)
+            // vidros
+            val glass = android.graphics.Path().apply {
+                moveTo(166f, 57f); lineTo(207f, 43f); lineTo(259f, 45f); lineTo(270f, 91f); lineTo(132f, 91f); close()
+            }
+            p.style = android.graphics.Paint.Style.FILL
+            p.shader = android.graphics.LinearGradient(0f, 42f, 0f, 94f, intArrayOf(Color.rgb(90, 115, 137), Color.rgb(4, 8, 14)), null, android.graphics.Shader.TileMode.CLAMP)
+            canvas.drawPath(glass, p); p.shader = null
+            p.style = android.graphics.Paint.Style.STROKE; p.strokeWidth = 2f; p.color = Color.rgb(180, 190, 202); canvas.drawPath(glass, p)
+            val glass2 = android.graphics.Path().apply { moveTo(278f,45f); lineTo(337f,51f); lineTo(397f,91f); lineTo(286f,91f); close() }
+            p.style = android.graphics.Paint.Style.FILL; p.color = Color.rgb(8, 15, 23); canvas.drawPath(glass2,p)
+            p.style = android.graphics.Paint.Style.STROKE; p.color = Color.rgb(160,170,185); canvas.drawPath(glass2,p)
+            // vincos e faróis
+            p.strokeWidth = 3f; p.color = Color.rgb(235, 35, 52); canvas.drawLine(55f,118f,130f,108f,p)
+            p.color = Color.WHITE; p.strokeWidth = 4f; canvas.drawLine(398f,105f,450f,113f,p)
+            p.color = Color.rgb(255, 35, 48); p.strokeWidth = 2f; canvas.drawLine(410f,112f,453f,119f,p)
+            // rodas e aros
+            p.style = android.graphics.Paint.Style.FILL; p.color = Color.BLACK
+            canvas.drawCircle(130f, 139f, 28f, p); canvas.drawCircle(370f, 139f, 28f, p)
+            p.style = android.graphics.Paint.Style.STROKE; p.strokeWidth = 5f; p.color = Color.rgb(135,145,158)
+            canvas.drawCircle(130f,139f,19f,p); canvas.drawCircle(370f,139f,19f,p)
+            p.strokeWidth = 2f; p.color = Color.rgb(220,225,235)
+            for (cx in listOf(130f,370f)) for (ang in 0..4) {
+                val rad = ang * Math.PI / 2.5
+                canvas.drawLine(cx,139f,(cx+17*Math.cos(rad)).toFloat(),(139+17*Math.sin(rad)).toFloat(),p)
+            }
+            // névoa / jato de tinta
+            p.shader = android.graphics.LinearGradient(450f, 0f, 620f, 0f,
+                intArrayOf(0x00ff142b, 0x99ff1830.toInt(), 0x00ff142b), null, android.graphics.Shader.TileMode.CLAMP)
+            canvas.drawOval(405f, 18f, 635f, 98f, p); p.shader = null
+            // pistola de pintura estilizada
+            p.style = android.graphics.Paint.Style.FILL
+            p.shader = android.graphics.LinearGradient(540f, 15f, 620f, 72f, intArrayOf(Color.WHITE, Color.rgb(105,115,130), Color.rgb(35,40,48)), null, android.graphics.Shader.TileMode.CLAMP)
+            canvas.drawRoundRect(566f, 52f, 660f, 68f, 7f, 7f, p)
+            canvas.drawRoundRect(604f, 30f, 628f, 57f, 8f, 8f, p)
+            canvas.drawRoundRect(608f, 9f, 624f, 39f, 6f, 6f, p)
+            canvas.drawRoundRect(614f, 67f, 630f, 91f, 5f, 5f, p)
+            p.shader = null
+            p.style = android.graphics.Paint.Style.STROKE; p.strokeWidth = 2f; p.color = Color.rgb(220,225,235)
+            canvas.drawRoundRect(566f,52f,660f,68f,7f,7f,p)
+            // chamada de impacto
+            p.style = android.graphics.Paint.Style.FILL; p.textAlign = android.graphics.Paint.Align.CENTER
+            p.typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD_ITALIC)
+            p.setShadowLayer(5f, 1f, 2f, Color.BLACK)
+            p.textSize = 23f; p.color = Color.WHITE
+            canvas.drawText("QUALIDADE", 575f, 119f, p)
+            canvas.drawText("EM CADA", 575f, 145f, p)
+            p.textSize = 27f; p.color = Color.rgb(255, 45, 60)
+            canvas.drawText("DETALHE", 575f, 171f, p)
+            p.clearShadowLayer()
             canvas.restore()
         }
     }
