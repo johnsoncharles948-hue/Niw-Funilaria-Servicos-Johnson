@@ -202,7 +202,26 @@ class MainActivity : Activity() {
         root.removeAllViews()
         root.setPadding(dp(12), dp(6), dp(12), dp(16))
         root.addView(BrandArt(), LinearLayout.LayoutParams(-1, dp(125)))
-        val banner = AutomotiveBanner()
+        val banner = android.widget.FrameLayout(this).apply {
+            background = GradientDrawable().apply { setColor(Color.BLACK); cornerRadius = dp(16).toFloat(); setStroke(dp(1), Color.rgb(220, 25, 42)) }
+            clipToOutline = true
+        }
+        val bannerImage = ImageView(this).apply {
+            setImageResource(R.drawable.niw_car_banner)
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            contentDescription = "Carro preto em cabine de pintura com pistola de tinta"
+        }
+        banner.addView(bannerImage, android.widget.FrameLayout.LayoutParams(-1, -1))
+        val bannerText = TextView(this).apply {
+            text = "QUALIDADE\\nEM CADA\\nDETALHE"
+            textSize = 17f
+            typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD_ITALIC)
+            setTextColor(Color.WHITE)
+            gravity = android.view.Gravity.CENTER
+            setShadowLayer(8f, 1f, 2f, Color.BLACK)
+            setPadding(dp(4), dp(4), dp(4), dp(4))
+        }
+        banner.addView(bannerText, android.widget.FrameLayout.LayoutParams(dp(112), -2, android.view.Gravity.RIGHT or android.view.Gravity.CENTER_VERTICAL).apply { rightMargin = dp(8) })
         root.addView(banner, LinearLayout.LayoutParams(-1, dp(156)).apply { setMargins(0, dp(8), 0, dp(14)) })
         val hero = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -259,37 +278,6 @@ class MainActivity : Activity() {
         label(root, "ATIVIDADE RECENTE", 13, white, true)
         records.takeLast(3).reversed().forEach { serviceCard(it, true) }
         bottomNav("home")
-    }
-
-    private inner class AutomotiveBanner : View(this@MainActivity) {
-        private val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
-        override fun onDraw(canvas: android.graphics.Canvas) {
-            canvas.save()
-            canvas.scale(width / 340f, height / 156f)
-            p.style = android.graphics.Paint.Style.FILL
-            p.shader = android.graphics.LinearGradient(0f, 0f, 340f, 156f, Color.rgb(48, 17, 25), Color.BLACK, android.graphics.Shader.TileMode.CLAMP)
-            canvas.drawRoundRect(0f, 0f, 340f, 156f, 14f, 14f, p); p.shader = null
-            p.color = Color.rgb(175, 15, 32); p.strokeWidth = 2f
-            for (i in 0..3) canvas.drawLine(0f, 16f+i*6, 200f, 3f+i*6, p)
-            val car = android.graphics.Path().apply {
-                moveTo(0f, 98f); lineTo(17f, 79f); lineTo(48f, 73f); lineTo(75f, 47f)
-                cubicTo(95f, 38f, 127f, 44f, 146f, 59f); lineTo(171f, 78f)
-                lineTo(199f, 89f); lineTo(208f, 111f); lineTo(193f, 126f); lineTo(0f, 130f); close()
-            }
-            p.shader = android.graphics.LinearGradient(0f, 44f, 0f, 130f, intArrayOf(Color.rgb(93, 100, 114), Color.rgb(13, 15, 21), Color.rgb(43, 12, 19)), null, android.graphics.Shader.TileMode.CLAMP)
-            canvas.drawPath(car, p); p.shader = null
-            p.style = android.graphics.Paint.Style.STROKE; p.strokeWidth = 2f; p.color = Color.rgb(243, 43, 53); canvas.drawPath(car, p)
-            p.style = android.graphics.Paint.Style.FILL; p.color = Color.rgb(30, 34, 44)
-            val glass = android.graphics.Path().apply { moveTo(58f, 72f); lineTo(80f, 51f); lineTo(113f, 51f); lineTo(139f, 71f); close() }
-            canvas.drawPath(glass, p)
-            p.color = Color.rgb(235, 238, 247); canvas.drawRoundRect(148f, 84f, 190f, 90f, 3f, 3f, p)
-            p.color = Color.BLACK; canvas.drawCircle(43f, 124f, 20f, p); canvas.drawCircle(163f, 121f, 19f, p)
-            p.color = Color.rgb(130, 135, 148); canvas.drawCircle(43f, 124f, 10f, p); canvas.drawCircle(163f, 121f, 9f, p)
-            p.textAlign = android.graphics.Paint.Align.CENTER; p.typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD_ITALIC)
-            p.color = Color.WHITE; p.textSize = 15f; canvas.drawText("QUALIDADE", 265f, 75f, p); canvas.drawText("EM CADA", 265f, 93f, p)
-            p.color = Color.rgb(255, 35, 49); p.textSize = 22f; canvas.drawText("DETALHE", 265f, 118f, p)
-            canvas.restore()
-        }
     }
 
     private fun dp(n: Int) = (n * resources.displayMetrics.density + 0.5f).toInt()
