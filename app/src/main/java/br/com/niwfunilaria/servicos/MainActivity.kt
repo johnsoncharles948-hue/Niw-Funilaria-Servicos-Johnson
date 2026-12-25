@@ -198,107 +198,85 @@ class MainActivity : Activity() {
     }
 
     private fun showHome() {
-        base("Painel", "SUA OFICINA • VISÃO GERAL")
+        base("Painel")
         root.removeAllViews()
-        val brand = BrandArt()
-        root.addView(brand, LinearLayout.LayoutParams(-1, dp(132)))
-        val banner = ImageView(this).apply {
-            setImageResource(R.drawable.niw_banner)
-            scaleType = ImageView.ScaleType.CENTER_CROP
-            contentDescription = "Niw Funilaria e Pintura"
-            background = shape(Color.BLACK, dp(16))
+        root.setPadding(dp(12), dp(6), dp(12), dp(16))
+        root.addView(BrandArt(), LinearLayout.LayoutParams(-1, dp(125)))
+        val banner = android.widget.FrameLayout(this).apply {
+            background = GradientDrawable().apply { setColor(Color.BLACK); cornerRadius = dp(16).toFloat(); setStroke(dp(1), Color.rgb(220, 25, 42)) }
             clipToOutline = true
         }
-        root.addView(banner, LinearLayout.LayoutParams(-1, dp(142)).apply { setMargins(0, dp(8), 0, dp(12)) })
+        val bannerImage = ImageView(this).apply {
+            setImageResource(R.drawable.niw_car_banner)
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            contentDescription = "Carro preto em cabine de pintura com pistola de tinta"
+        }
+        banner.addView(bannerImage, android.widget.FrameLayout.LayoutParams(-1, -1))
+        val bannerText = TextView(this).apply {
+            text = "QUALIDADE\nEM CADA\nDETALHE"
+            textSize = 17f
+            typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD_ITALIC)
+            setTextColor(Color.WHITE)
+            gravity = android.view.Gravity.CENTER
+            setShadowLayer(8f, 1f, 2f, Color.BLACK)
+            setPadding(dp(4), dp(4), dp(4), dp(4))
+        }
+        banner.addView(bannerText, android.widget.FrameLayout.LayoutParams(dp(112), -2, android.view.Gravity.RIGHT or android.view.Gravity.CENTER_VERTICAL).apply { rightMargin = dp(8) })
+        root.addView(banner, LinearLayout.LayoutParams(-1, dp(156)).apply { setMargins(0, dp(8), 0, dp(14)) })
         val hero = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(18, 17, 18, 17)
-            background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.rgb(47, 12, 18), Color.rgb(13, 14, 19))).apply {
-                cornerRadius = 20f
-                setStroke(dp(1), Color.rgb(224, 42, 53))
+            setPadding(dp(14), dp(14), dp(14), dp(10))
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Color.rgb(42, 13, 20), Color.rgb(10, 10, 14), Color.rgb(24, 24, 30))).apply {
+                cornerRadius = dp(18).toFloat(); setStroke(dp(2), Color.rgb(230, 30, 45))
             }
         }
-        root.addView(hero, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 7, 0, 10) })
-        label(hero, "FATURAMENTO REGISTRADO EM SERVIÇOS", 11, muted, true)
-        label(hero, money(records.sumOf { it.optDouble("value") }), 32, white, true)
-        label(hero, "Polimentos: " + money(polishRecords.sumOf { it.optDouble("value") }), 12, white, true)
+        root.addView(hero, LinearLayout.LayoutParams(-1, -2))
+        val amountRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL }
+        val badge = TextView(this).apply {
+            text = "$"; textSize = 32f; typeface = Typeface.DEFAULT_BOLD; gravity = android.view.Gravity.CENTER
+            setTextColor(Color.WHITE); background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Color.rgb(250, 40, 49), Color.rgb(112, 0, 8))).apply { cornerRadius = dp(40).toFloat(); setStroke(dp(1), red) }
+        }
+        amountRow.addView(badge, LinearLayout.LayoutParams(dp(54), dp(54)).apply { setMargins(0, 0, dp(12), 0) })
+        val amount = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        label(amount, "FATURAMENTO EM SERVIÇOS", 10, muted, true)
+        label(amount, money(records.sumOf { it.optDouble("value") }), 30, white, true)
+        label(amount, "Polimentos: " + money(polishRecords.sumOf { it.optDouble("value") }), 12, red, true)
+        amountRow.addView(amount, LinearLayout.LayoutParams(0, -2, 1f)); hero.addView(amountRow)
+        hero.addView(View(this).apply { setBackgroundColor(Color.rgb(91, 33, 40)) }, LinearLayout.LayoutParams(-1, dp(1)).apply { setMargins(0, dp(12), 0, dp(8)) })
         val metrics = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        fun metric(parent: LinearLayout, icon: String, caption: String, value: String) {
-            val cell = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(12, 10, 8, 10)
-                background = shape(Color.rgb(34, 31, 36), 13)
-            }
-            label(cell, icon + "  " + caption, 10, muted, true)
-            label(cell, value, 23, white, true)
-            parent.addView(cell, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(0, 8, 7, 0) })
+        fun metric(title: String, value: Int) {
+            val cell = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = android.view.Gravity.CENTER }
+            label(cell, title, 10, muted, true); label(cell, value.toString(), 25, white, true)
+            metrics.addView(cell, LinearLayout.LayoutParams(0, -2, 1f))
         }
-        metric(metrics, "▣", "SERVIÇOS", records.size.toString())
-        metric(metrics, "✦", "POLIMENTOS", polishRecords.size.toString())
-        metric(metrics, "▧", "FOTOS", records.sumOf { photoCount(it) }.toString())
+        metric("SERVIÇOS", records.size); metric("POLIMENTOS", polishRecords.size); metric("FOTOS", records.sumOf { photoCount(it) })
         hero.addView(metrics)
-
-        button(root, if (prefs.getString("draft", null) != null) "＋  CONTINUAR RASCUNHO" else "＋  CADASTRAR NOVO SERVIÇO", true) {
-            photoMap.keys().asSequence().toList().forEach { photoMap.remove(it) }
-            showForm()
+        button(root, if (prefs.getString("draft", null) != null) "＋  CONTINUAR RASCUNHO" else "＋  NOVO SERVIÇO", true) {
+            photoMap.keys().asSequence().toList().forEach { photoMap.remove(it) }; showForm()
         }
-
-        label(root, "ACESSO RÁPIDO", 13, white, true)
-        val shortcuts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        root.addView(shortcuts)
-        val rowOne = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        val rowTwo = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        shortcuts.addView(rowOne)
-        shortcuts.addView(rowTwo)
-        homeTile(rowOne, "◷", "Histórico", "Consulte e edite", 0) { showHistory() }
-        homeTile(rowOne, "▧", "Galeria", "Fotos por serviço", 1) { showGallery() }
-        homeTile(rowTwo, "▤", "Relatórios", "Resumo financeiro", 0) { showReport() }
-        homeTile(rowTwo, "＋", "Novo serviço", "Registrar trabalho", 1) {
-            photoMap.keys().asSequence().toList().forEach { photoMap.remove(it) }
-            showForm()
-        }
-        val polishRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        shortcuts.addView(polishRow)
-        homeTile(polishRow, "✦", "Polimentos", "Cadastro e histórico separados", 0) { showPolishHome() }
-        homeTile(polishRow, "＋", "Novo polimento", "Registrar polimento", 1) { showPolishForm() }
-
+        label(root, "///   ACESSO RÁPIDO", 16, white, true)
+        fun row() = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; root.addView(this) }
+        val r1 = row()
+        homeTile(r1, "", "Histórico", "Consulte e edite", 0) { showHistory() }
+        homeTile(r1, "", "Galeria", "Fotos por serviço", 1) { showGallery() }
+        val r2 = row()
+        homeTile(r2, "", "Relatórios", "Resumo financeiro", 0) { showReport() }
+        homeTile(r2, "", "Novo serviço", "Registrar trabalho", 1) { showForm() }
+        val r3 = row()
+        homeTile(r3, "", "Polimentos", "Gerenciar", 0) { showPolishHome() }
+        homeTile(r3, "", "Novo polimento", "Registrar", 1) { showPolishForm() }
         val backupBox = card(root)
         label(backupBox, "SEGURANÇA DOS DADOS", 11, red, true)
-        label(backupBox, "Exporte seus serviços, rascunho e fotos para um arquivo de backup. Depois, importe esse arquivo neste ou em outro aparelho.", 12, muted)
-        button(backupBox, "⬇  FAZER BACKUP COMPLETO", true) {
+        button(backupBox, "FAZER BACKUP COMPLETO", true) {
             val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply { addCategory(Intent.CATEGORY_OPENABLE); type = "application/zip"; putExtra(Intent.EXTRA_TITLE, "Niw_Funilaria_Backup.zip") }
             startActivityForResult(intent, 411)
         }
-        button(backupBox, "⬆  RESTAURAR BACKUP") {
+        button(backupBox, "RESTAURAR BACKUP") {
             val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply { addCategory(Intent.CATEGORY_OPENABLE); type = "application/zip"; addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }
             startActivityForResult(intent, 412)
         }
-
-        val latestHeader = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = android.view.Gravity.CENTER_VERTICAL
-        }
-        latestHeader.addView(TextView(this).apply {
-            text = "ATIVIDADE RECENTE"
-            textSize = 11f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(muted)
-        }, LinearLayout.LayoutParams(0, -2, 1f))
-        latestHeader.addView(TextView(this).apply {
-            text = "ÚLTIMOS 3"
-            textSize = 9f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(red)
-            setPadding(8, 5, 8, 5)
-            background = shape(Color.rgb(48, 27, 29), 20)
-        })
-        root.addView(latestHeader, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 14, 0, 3) })
-        if (records.isEmpty()) {
-            val empty = card(root)
-            label(empty, "Tudo pronto para começar", 16, white, true)
-            label(empty, "Cadastre seu primeiro serviço para acompanhar valores, veículos e fotos por aqui.", 12, muted)
-        } else records.takeLast(3).reversed().forEach { serviceCard(it, true) }
+        label(root, "ATIVIDADE RECENTE", 13, white, true)
+        records.takeLast(3).reversed().forEach { serviceCard(it, true) }
         bottomNav("home")
     }
 
@@ -317,6 +295,7 @@ class MainActivity : Activity() {
                 canvas.drawLine(x, h * .95f, w, h * .12f + i * 9f, p)
             }
             canvas.save()
+            canvas.translate(0f, 0f)
             canvas.scale(w / 340f, h / 132f)
             val path = android.graphics.Path().apply {
                 moveTo(50f, 39f); cubicTo(86f, 24f, 112f, 3f, 166f, 8f)
@@ -342,16 +321,16 @@ class MainActivity : Activity() {
         }
     }
 
-    private inner class ActionIcon(private val kind: String) : View(this@MainActivity) {
+    private inner class ActionIcon(private val kind: String, private val selected: Boolean = true) : View(this@MainActivity) {
         private val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
         override fun onDraw(canvas: android.graphics.Canvas) {
             super.onDraw(canvas)
             canvas.save()
             canvas.scale(width / 44f, height / 44f)
             p.style = android.graphics.Paint.Style.FILL
-            p.color = Color.rgb(52, 12, 19)
+            p.color = if (selected) Color.rgb(52, 12, 19) else Color.rgb(24, 24, 29)
             canvas.drawRoundRect(0f, 0f, 44f, 44f, 12f, 12f, p)
-            p.color = Color.rgb(255, 47, 58)
+            p.color = if (selected) Color.rgb(255, 47, 58) else muted
             p.style = android.graphics.Paint.Style.STROKE
             p.strokeWidth = 2.2f
             p.strokeCap = android.graphics.Paint.Cap.ROUND
@@ -359,10 +338,13 @@ class MainActivity : Activity() {
             fun line(x: Float, y: Float, xx: Float, yy: Float) { canvas.drawLine(x,y,xx,yy,p) }
             fun rect(l: Float,t: Float,r: Float,b: Float) { canvas.drawRoundRect(l,t,r,b,2f,2f,p) }
             when (kind) {
+                "Início" -> { line(10f,22f,22f,11f); line(22f,11f,34f,22f); line(14f,20f,14f,33f); line(14f,33f,30f,33f); line(30f,33f,30f,20f); rect(20f,25f,25f,33f) }
                 "Histórico" -> { canvas.drawCircle(22f,22f,10f,p); line(22f,16f,22f,22f); line(22f,22f,27f,25f) }
                 "Galeria" -> { rect(11f,13f,33f,31f); line(13f,28f,19f,22f); line(19f,22f,24f,26f); line(24f,26f,29f,20f); canvas.drawCircle(18f,18f,2f,p) }
                 "Relatórios" -> { line(11f,32f,33f,32f); line(16f,28f,16f,22f); line(22f,28f,22f,15f); line(28f,28f,28f,19f) }
                 "Polimentos" -> { line(22f,11f,25f,20f); line(25f,20f,33f,23f); line(33f,23f,25f,26f); line(25f,26f,22f,34f); line(22f,34f,19f,26f); line(19f,26f,11f,23f); line(11f,23f,19f,20f); line(19f,20f,22f,11f) }
+                "Novo serviço" -> { rect(10f,17f,34f,32f); rect(17f,12f,27f,17f); line(10f,23f,34f,23f); rect(20f,21f,24f,26f) }
+                "Novo polimento" -> { line(13f,31f,29f,15f); line(22f,12f,25f,18f); line(28f,20f,34f,23f); line(29f,11f,32f,14f) }
                 else -> { rect(13f,13f,31f,31f); line(22f,17f,22f,27f); line(17f,22f,27f,22f) }
             }
             canvas.restore()
@@ -419,12 +401,17 @@ class MainActivity : Activity() {
     }
 
     private fun bottomNav(active: String) {
-        val nav = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, 10, 0, 0) }
-        listOf("Início" to "home", "Histórico" to "history", "Galeria" to "gallery", "Relatórios" to "report").forEach { item ->
-            nav.addView(TextView(this).apply {
-                text = item.first; gravity = android.view.Gravity.CENTER; textSize = 11f
-                typeface = Typeface.DEFAULT_BOLD; setTextColor(if (active == item.second) red else muted)
-                setPadding(2, 13, 2, 13)
+        val nav = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(dp(4), dp(5), dp(4), dp(6))
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.rgb(31, 14, 20), Color.BLACK)).apply { setStroke(dp(1), Color.rgb(125, 24, 36)) }
+        }
+        listOf("Início" to "home", "Relatórios" to "report", "Galeria" to "gallery", "Histórico" to "history").forEach { item ->
+            val selected = active == item.second
+            val cell = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = android.view.Gravity.CENTER
+                setPadding(0, dp(4), 0, dp(4))
                 setOnClickListener {
                     when (item.second) {
                         "home" -> showHome()
@@ -433,9 +420,22 @@ class MainActivity : Activity() {
                         else -> showReport()
                     }
                 }
-            }, LinearLayout.LayoutParams(0, -2, 1f))
+            }
+            cell.addView(ActionIcon(item.first, selected), LinearLayout.LayoutParams(dp(30), dp(30)))
+            cell.addView(TextView(this).apply {
+                text = item.first; textSize = 11f; gravity = android.view.Gravity.CENTER
+                setTextColor(if (selected) red else muted)
+            })
+            nav.addView(cell, LinearLayout.LayoutParams(0, -2, 1f))
         }
-        root.addView(nav)
+        val scroll = root.parent as? ScrollView
+        if (scroll != null) {
+            (scroll.parent as? android.view.ViewGroup)?.removeView(scroll)
+            val shell = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(bg) }
+            shell.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+            shell.addView(nav, LinearLayout.LayoutParams(-1, -2))
+            setContentView(shell)
+        } else root.addView(nav)
     }
 
     private fun openService(item: JSONObject) {
