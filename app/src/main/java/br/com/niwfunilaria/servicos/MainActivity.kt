@@ -73,27 +73,16 @@ class MainActivity : Activity() {
             setBackgroundColor(bg)
         }
         setContentView(ScrollView(this).apply { isFillViewport = true; addView(root) })
-        val brand = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = android.view.Gravity.CENTER_VERTICAL
-            setPadding(12, 10, 12, 10)
-            background = shape(Color.rgb(22, 22, 27), 16)
+        if (title != "Painel") {
+            val brand = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(16, 10, 16, 10)
+                background = shape(panel, 16)
+            }
+            label(brand, "NIW FUNILARIA", 14, white, true)
+            label(brand, "SERVIÇOS JOHNSON", 10, muted, true)
+            root.addView(brand, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 0, 0, 14) })
         }
-        val mark = ImageView(this).apply {
-            setImageResource(R.drawable.niw_logo)
-            scaleType = ImageView.ScaleType.CENTER_CROP
-            contentDescription = "Marca Niw Funilaria"
-        }
-        brand.addView(mark, LinearLayout.LayoutParams(48, 48))
-        val brandText = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(12, 0, 0, 0)
-        }
-        label(brandText, "NIW FUNILARIA", 14, white, true)
-        label(brandText, "SERVIÇOS JOHNSON", 10, muted, true)
-        brand.addView(brandText, LinearLayout.LayoutParams(0, -2, 1f))
-        label(brand, "●", 12, red, true)
-        root.addView(brand, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 0, 0, 18) })
         label(root, title, 25, white, true)
         if (subtitle.isNotBlank()) label(root, subtitle, 11, muted)
         val accent = View(this).apply { setBackgroundColor(red) }
@@ -212,17 +201,13 @@ class MainActivity : Activity() {
         base("Painel", "SUA OFICINA • VISÃO GERAL")
         val banner = ImageView(this).apply {
             setImageResource(R.drawable.niw_banner)
-            scaleType = ImageView.ScaleType.CENTER_CROP
-            adjustViewBounds = true
-            contentDescription = "Banner Niw Funilaria e Pintura"
-            setBackgroundColor(Color.BLACK)
-            setPadding(0, 0, 0, 0)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            contentDescription = "Niw Funilaria e Pintura"
+            background = shape(Color.BLACK, 18)
+            clipToOutline = true
         }
-        root.addView(banner, LinearLayout.LayoutParams(-1, 240).apply {
-            setMargins(0, 0, 0, 12)
-        })
-        label(root, "RESUMO DA OPERAÇÃO", 11, red, true)
-
+        root.addView(banner, LinearLayout.LayoutParams(-1, (resources.displayMetrics.widthPixels * 0.72f).toInt()).apply { setMargins(0, 0, 0, 14) })
+        label(root, "VISÃO GERAL", 13, white, true)
         val hero = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(18, 17, 18, 17)
@@ -258,7 +243,7 @@ class MainActivity : Activity() {
             showForm()
         }
 
-        label(root, "ATALHOS", 11, muted, true)
+        label(root, "ACESSO RÁPIDO", 13, white, true)
         val shortcuts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addView(shortcuts)
         val rowOne = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -316,6 +301,33 @@ class MainActivity : Activity() {
         bottomNav("home")
     }
 
+    private inner class ActionIcon(private val kind: String) : View(this@MainActivity) {
+        private val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        override fun onDraw(canvas: android.graphics.Canvas) {
+            super.onDraw(canvas)
+            canvas.save()
+            canvas.scale(width / 44f, height / 44f)
+            p.style = android.graphics.Paint.Style.FILL
+            p.color = Color.rgb(55, 29, 34)
+            canvas.drawRoundRect(0f, 0f, 44f, 44f, 12f, 12f, p)
+            p.color = Color.rgb(255, 91, 85)
+            p.style = android.graphics.Paint.Style.STROKE
+            p.strokeWidth = 2.2f
+            p.strokeCap = android.graphics.Paint.Cap.ROUND
+            p.strokeJoin = android.graphics.Paint.Join.ROUND
+            fun line(x: Float, y: Float, xx: Float, yy: Float) { canvas.drawLine(x,y,xx,yy,p) }
+            fun rect(l: Float,t: Float,r: Float,b: Float) { canvas.drawRoundRect(l,t,r,b,2f,2f,p) }
+            when (kind) {
+                "Histórico" -> { canvas.drawCircle(22f,22f,10f,p); line(22f,16f,22f,22f); line(22f,22f,27f,25f) }
+                "Galeria" -> { rect(11f,13f,33f,31f); line(13f,28f,19f,22f); line(19f,22f,24f,26f); line(24f,26f,29f,20f); canvas.drawCircle(18f,18f,2f,p) }
+                "Relatórios" -> { line(11f,32f,33f,32f); line(16f,28f,16f,22f); line(22f,28f,22f,15f); line(28f,28f,28f,19f) }
+                "Polimentos" -> { line(22f,11f,25f,20f); line(25f,20f,33f,23f); line(33f,23f,25f,26f); line(25f,26f,22f,34f); line(22f,34f,19f,26f); line(19f,26f,11f,23f); line(11f,23f,19f,20f); line(19f,20f,22f,11f) }
+                else -> { rect(13f,13f,31f,31f); line(22f,17f,22f,27f); line(17f,22f,27f,22f) }
+            }
+            canvas.restore()
+        }
+    }
+
     private fun homeTile(parent: LinearLayout, icon: String, title: String, subtitle: String, column: Int, action: () -> Unit) {
         val tile = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -329,7 +341,7 @@ class MainActivity : Activity() {
             isFocusable = true
             setOnClickListener { action() }
         }
-        label(tile, icon, 20, red, true)
+        tile.addView(ActionIcon(title), LinearLayout.LayoutParams(44, 44).apply { setMargins(0, 0, 0, 8) })
         label(tile, title, 14, white, true)
         label(tile, subtitle, 10, muted)
         parent.addView(tile, LinearLayout.LayoutParams(0, -2, 1f).apply {
