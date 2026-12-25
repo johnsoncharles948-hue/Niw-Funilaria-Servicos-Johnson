@@ -198,108 +198,98 @@ class MainActivity : Activity() {
     }
 
     private fun showHome() {
-        base("Painel", "SUA OFICINA • VISÃO GERAL")
+        base("Painel")
         root.removeAllViews()
-        val brand = BrandArt()
-        root.addView(brand, LinearLayout.LayoutParams(-1, dp(132)))
-        val banner = ImageView(this).apply {
-            setImageResource(R.drawable.niw_banner)
-            scaleType = ImageView.ScaleType.CENTER_CROP
-            contentDescription = "Niw Funilaria e Pintura"
-            background = shape(Color.BLACK, dp(16))
-            clipToOutline = true
-        }
-        root.addView(banner, LinearLayout.LayoutParams(-1, dp(142)).apply { setMargins(0, dp(8), 0, dp(12)) })
+        root.setPadding(dp(12), dp(6), dp(12), dp(16))
+        root.addView(BrandArt(), LinearLayout.LayoutParams(-1, dp(125)))
+        val banner = AutomotiveBanner()
+        root.addView(banner, LinearLayout.LayoutParams(-1, dp(156)).apply { setMargins(0, dp(8), 0, dp(14)) })
         val hero = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(18, 17, 18, 17)
-            background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.rgb(47, 12, 18), Color.rgb(13, 14, 19))).apply {
-                cornerRadius = 20f
-                setStroke(dp(1), Color.rgb(224, 42, 53))
+            setPadding(dp(14), dp(14), dp(14), dp(10))
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Color.rgb(42, 13, 20), Color.rgb(10, 10, 14), Color.rgb(24, 24, 30))).apply {
+                cornerRadius = dp(18).toFloat(); setStroke(dp(2), Color.rgb(230, 30, 45))
             }
         }
-        root.addView(hero, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 7, 0, 10) })
-        label(hero, "FATURAMENTO REGISTRADO EM SERVIÇOS", 11, muted, true)
-        label(hero, money(records.sumOf { it.optDouble("value") }), 32, white, true)
-        label(hero, "Polimentos: " + money(polishRecords.sumOf { it.optDouble("value") }), 12, white, true)
+        root.addView(hero, LinearLayout.LayoutParams(-1, -2))
+        val amountRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL }
+        val badge = TextView(this).apply {
+            text = "$"; textSize = 32f; typeface = Typeface.DEFAULT_BOLD; gravity = android.view.Gravity.CENTER
+            setTextColor(Color.WHITE); background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Color.rgb(250, 40, 49), Color.rgb(112, 0, 8))).apply { cornerRadius = dp(40).toFloat(); setStroke(dp(1), red) }
+        }
+        amountRow.addView(badge, LinearLayout.LayoutParams(dp(54), dp(54)).apply { setMargins(0, 0, dp(12), 0) })
+        val amount = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        label(amount, "FATURAMENTO EM SERVIÇOS", 10, muted, true)
+        label(amount, money(records.sumOf { it.optDouble("value") }), 30, white, true)
+        label(amount, "Polimentos: " + money(polishRecords.sumOf { it.optDouble("value") }), 12, red, true)
+        amountRow.addView(amount, LinearLayout.LayoutParams(0, -2, 1f)); hero.addView(amountRow)
+        hero.addView(View(this).apply { setBackgroundColor(Color.rgb(91, 33, 40)) }, LinearLayout.LayoutParams(-1, dp(1)).apply { setMargins(0, dp(12), 0, dp(8)) })
         val metrics = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        fun metric(parent: LinearLayout, icon: String, caption: String, value: String) {
-            val cell = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(12, 10, 8, 10)
-                background = shape(Color.rgb(34, 31, 36), 13)
-            }
-            label(cell, icon + "  " + caption, 10, muted, true)
-            label(cell, value, 23, white, true)
-            parent.addView(cell, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(0, 8, 7, 0) })
+        fun metric(title: String, value: Int) {
+            val cell = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = android.view.Gravity.CENTER }
+            label(cell, title, 10, muted, true); label(cell, value.toString(), 25, white, true)
+            metrics.addView(cell, LinearLayout.LayoutParams(0, -2, 1f))
         }
-        metric(metrics, "▣", "SERVIÇOS", records.size.toString())
-        metric(metrics, "✦", "POLIMENTOS", polishRecords.size.toString())
-        metric(metrics, "▧", "FOTOS", records.sumOf { photoCount(it) }.toString())
+        metric("SERVIÇOS", records.size); metric("POLIMENTOS", polishRecords.size); metric("FOTOS", records.sumOf { photoCount(it) })
         hero.addView(metrics)
-
-        button(root, if (prefs.getString("draft", null) != null) "＋  CONTINUAR RASCUNHO" else "＋  CADASTRAR NOVO SERVIÇO", true) {
-            photoMap.keys().asSequence().toList().forEach { photoMap.remove(it) }
-            showForm()
+        button(root, if (prefs.getString("draft", null) != null) "＋  CONTINUAR RASCUNHO" else "＋  NOVO SERVIÇO", true) {
+            photoMap.keys().asSequence().toList().forEach { photoMap.remove(it) }; showForm()
         }
-
-        label(root, "ACESSO RÁPIDO", 13, white, true)
-        val shortcuts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        root.addView(shortcuts)
-        val rowOne = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        val rowTwo = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        shortcuts.addView(rowOne)
-        shortcuts.addView(rowTwo)
-        homeTile(rowOne, "◷", "Histórico", "Consulte e edite", 0) { showHistory() }
-        homeTile(rowOne, "▧", "Galeria", "Fotos por serviço", 1) { showGallery() }
-        homeTile(rowTwo, "▤", "Relatórios", "Resumo financeiro", 0) { showReport() }
-        homeTile(rowTwo, "＋", "Novo serviço", "Registrar trabalho", 1) {
-            photoMap.keys().asSequence().toList().forEach { photoMap.remove(it) }
-            showForm()
-        }
-        val polishRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        shortcuts.addView(polishRow)
-        homeTile(polishRow, "✦", "Polimentos", "Cadastro e histórico separados", 0) { showPolishHome() }
-        homeTile(polishRow, "＋", "Novo polimento", "Registrar polimento", 1) { showPolishForm() }
-
+        label(root, "///   ACESSO RÁPIDO", 16, white, true)
+        fun row() = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; root.addView(this) }
+        val r1 = row()
+        homeTile(r1, "", "Histórico", "Consulte e edite", 0) { showHistory() }
+        homeTile(r1, "", "Galeria", "Fotos por serviço", 1) { showGallery() }
+        val r2 = row()
+        homeTile(r2, "", "Relatórios", "Resumo financeiro", 0) { showReport() }
+        homeTile(r2, "", "Novo serviço", "Registrar trabalho", 1) { showForm() }
+        val r3 = row()
+        homeTile(r3, "", "Polimentos", "Gerenciar", 0) { showPolishHome() }
+        homeTile(r3, "", "Novo polimento", "Registrar", 1) { showPolishForm() }
+        bottomNav("home")
         val backupBox = card(root)
         label(backupBox, "SEGURANÇA DOS DADOS", 11, red, true)
-        label(backupBox, "Exporte seus serviços, rascunho e fotos para um arquivo de backup. Depois, importe esse arquivo neste ou em outro aparelho.", 12, muted)
-        button(backupBox, "⬇  FAZER BACKUP COMPLETO", true) {
+        button(backupBox, "FAZER BACKUP COMPLETO", true) {
             val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply { addCategory(Intent.CATEGORY_OPENABLE); type = "application/zip"; putExtra(Intent.EXTRA_TITLE, "Niw_Funilaria_Backup.zip") }
             startActivityForResult(intent, 411)
         }
-        button(backupBox, "⬆  RESTAURAR BACKUP") {
+        button(backupBox, "RESTAURAR BACKUP") {
             val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply { addCategory(Intent.CATEGORY_OPENABLE); type = "application/zip"; addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }
             startActivityForResult(intent, 412)
         }
+        label(root, "ATIVIDADE RECENTE", 13, white, true)
+        records.takeLast(3).reversed().forEach { serviceCard(it, true) }
+    }
 
-        val latestHeader = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = android.view.Gravity.CENTER_VERTICAL
+    private inner class AutomotiveBanner : View(this@MainActivity) {
+        private val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        override fun onDraw(canvas: android.graphics.Canvas) {
+            canvas.save()
+            canvas.scale(width / 340f, height / 156f)
+            p.style = android.graphics.Paint.Style.FILL
+            p.shader = android.graphics.LinearGradient(0f, 0f, 340f, 156f, Color.rgb(48, 17, 25), Color.BLACK, android.graphics.Shader.TileMode.CLAMP)
+            canvas.drawRoundRect(0f, 0f, 340f, 156f, 14f, 14f, p); p.shader = null
+            p.color = Color.rgb(175, 15, 32); p.strokeWidth = 2f
+            for (i in 0..3) canvas.drawLine(0f, 16f+i*6, 200f, 3f+i*6, p)
+            val car = android.graphics.Path().apply {
+                moveTo(0f, 98f); lineTo(17f, 79f); lineTo(48f, 73f); lineTo(75f, 47f)
+                cubicTo(95f, 38f, 127f, 44f, 146f, 59f); lineTo(171f, 78f)
+                lineTo(199f, 89f); lineTo(208f, 111f); lineTo(193f, 126f); lineTo(0f, 130f); close()
+            }
+            p.shader = android.graphics.LinearGradient(0f, 44f, 0f, 130f, intArrayOf(Color.rgb(93, 100, 114), Color.rgb(13, 15, 21), Color.rgb(43, 12, 19)), null, android.graphics.Shader.TileMode.CLAMP)
+            canvas.drawPath(car, p); p.shader = null
+            p.style = android.graphics.Paint.Style.STROKE; p.strokeWidth = 2f; p.color = Color.rgb(243, 43, 53); canvas.drawPath(car, p)
+            p.style = android.graphics.Paint.Style.FILL; p.color = Color.rgb(30, 34, 44)
+            val glass = android.graphics.Path().apply { moveTo(58f, 72f); lineTo(80f, 51f); lineTo(113f, 51f); lineTo(139f, 71f); close() }
+            canvas.drawPath(glass, p)
+            p.color = Color.rgb(235, 238, 247); canvas.drawRoundRect(148f, 84f, 190f, 90f, 3f, 3f, p)
+            p.color = Color.BLACK; canvas.drawCircle(43f, 124f, 20f, p); canvas.drawCircle(163f, 121f, 19f, p)
+            p.color = Color.rgb(130, 135, 148); canvas.drawCircle(43f, 124f, 10f, p); canvas.drawCircle(163f, 121f, 9f, p)
+            p.textAlign = android.graphics.Paint.Align.CENTER; p.typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD_ITALIC)
+            p.color = Color.WHITE; p.textSize = 15f; canvas.drawText("QUALIDADE", 265f, 75f, p); canvas.drawText("EM CADA", 265f, 93f, p)
+            p.color = Color.rgb(255, 35, 49); p.textSize = 22f; canvas.drawText("DETALHE", 265f, 118f, p)
+            canvas.restore()
         }
-        latestHeader.addView(TextView(this).apply {
-            text = "ATIVIDADE RECENTE"
-            textSize = 11f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(muted)
-        }, LinearLayout.LayoutParams(0, -2, 1f))
-        latestHeader.addView(TextView(this).apply {
-            text = "ÚLTIMOS 3"
-            textSize = 9f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(red)
-            setPadding(8, 5, 8, 5)
-            background = shape(Color.rgb(48, 27, 29), 20)
-        })
-        root.addView(latestHeader, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 14, 0, 3) })
-        if (records.isEmpty()) {
-            val empty = card(root)
-            label(empty, "Tudo pronto para começar", 16, white, true)
-            label(empty, "Cadastre seu primeiro serviço para acompanhar valores, veículos e fotos por aqui.", 12, muted)
-        } else records.takeLast(3).reversed().forEach { serviceCard(it, true) }
-        bottomNav("home")
     }
 
     private fun dp(n: Int) = (n * resources.displayMetrics.density + 0.5f).toInt()
@@ -317,6 +307,7 @@ class MainActivity : Activity() {
                 canvas.drawLine(x, h * .95f, w, h * .12f + i * 9f, p)
             }
             canvas.save()
+            canvas.translate(0f, 0f)
             canvas.scale(w / 340f, h / 132f)
             val path = android.graphics.Path().apply {
                 moveTo(50f, 39f); cubicTo(86f, 24f, 112f, 3f, 166f, 8f)
